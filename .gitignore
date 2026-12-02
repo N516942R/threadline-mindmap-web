@@ -1,0 +1,7 @@
+.openai/hosting.json
+*.threadline.json
+*.threadline.v*.json
+.env
+.env.*
+*.pem
+*.key

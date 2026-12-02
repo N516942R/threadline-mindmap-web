@@ -43,6 +43,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 .header-actions { justify-self: end; display: flex; align-items: center; gap: 23px; }
 .save-status { display: flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--muted); font-size: .8rem; }
 .save-status svg { color: #acbea9; width: 15px; height: 15px; }
+.file-actions { display: flex; gap: 4px; }
+.file-actions button, #board-dialog button { background: #282931; border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; color: var(--text); }
+#board-dialog { background: #25262d; color: var(--text); border: 1px solid var(--border); border-radius: 10px; max-width: min(28rem, 90vw); overflow-wrap: anywhere; }
+#board-dialog::backdrop { background: #0008; }
+@media (max-width: 600px) {
+  .topbar .header-actions { gap: 5px; }
+  .topbar .brand > span:last-child { display: none; }
+  .topbar .board-heading input { min-width: 0; width: 100%; }
+  body .topbar { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
 .primary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid transparent; border-radius: 8px; padding: 9px 13px; white-space: nowrap; color: #231b1c; background: var(--accent); font-size: .875rem; font-weight: 700; }
 .primary:hover { background: #ffc1af; }
 #canvas {
@@ -183,10 +193,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
     <div class="board-heading"><span data-icon="board"></span><input id="board-title" aria-label="Board name" maxlength="80" spellcheck="false"><span class="title-edit" data-icon="edit"></span></div>
     <div class="header-actions">
       <div id="save-status" class="save-status" role="status"><span data-icon="check"></span><span id="save-label">Saved locally</span></div>
+      <div class="file-actions"><button id="import-board">Import</button><button id="export-board">Export</button></div>
+      <input type="file" id="board-file" accept=".json,application/json" hidden>
       <button id="new-note" class="primary"><span data-icon="plus"></span><span>New note</span></button>
     </div>
   </header>
 
+  <dialog id="board-dialog" aria-labelledby="import-message">
+    <p id="import-message"></p>
+    <form method="dialog"><button value="cancel" autofocus>Close</button> <button id="replace-board" value="replace">Replace board</button></form>
+  </dialog>
   <main id="canvas" aria-label="Mind map canvas" tabindex="0">
     <div id="world">
       <svg id="edges" aria-label="Connections" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -407,6 +423,8 @@ function newEdge(source, destination, bends = []) {
 }
 
 let board = loadBoard()
+board.schemaVersion ??= 1
+board.boardId ??= newBoardId()
 board.edges = board.edges.map(edge => Array.isArray(edge) ? newEdge(...edge) : edge)
 let view = { x: 0, y: 0, scale: 1 }
 let selectedNote = null
@@ -456,6 +474,55 @@ const markdown = new Marked({
     },
   },
 })
+
+function newBoardId() {
+  if (crypto.randomUUID) return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 15) | 64
+  bytes[8] = (bytes[8] & 63) | 128
+  const hex = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('')
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+}
+
+function exportBoard() {
+  return structuredClone(board)
+}
+
+function parseBoard(fileText) {
+  const data = JSON.parse(fileText)
+  if (!data || typeof data !== 'object') throw Error('Expected a board object.')
+  const legacy = !Object.hasOwn(data, 'schemaVersion')
+  if (!legacy && data.schemaVersion !== 1) throw Error('Unsupported board format version.')
+  if (typeof data.title !== 'string' || typeof data.example !== 'boolean' ||
+      !Array.isArray(data.notes) || !Array.isArray(data.edges)) throw Error('Missing board fields.')
+  const boardId = legacy && data.boardId === undefined ? newBoardId() : data.boardId
+  if (typeof boardId !== 'string' || !boardId.trim()) throw Error('Missing board ID.')
+  const ids = new Set()
+  function point(p) {
+    if (!Number.isFinite(p?.x) || !Number.isFinite(p?.y)) throw Error('Invalid board coordinates.')
+    return { x: p.x, y: p.y }
+  }
+  function anchor(a) {
+    if (a === null) return null
+    if (!a || !Object.hasOwn(outward, a.side) || !Number.isFinite(a.offset) ||
+        a.offset < 0 || a.offset > 1) throw Error('Invalid connection anchor.')
+    return { side: a.side, offset: a.offset }
+  }
+  const notes = data.notes.map(note => {
+    if (typeof note?.id !== 'string' || !note.id.trim() || ids.has(note.id) ||
+        typeof note.text !== 'string' || typeof note.tone !== 'string') throw Error('Invalid or duplicate note.')
+    ids.add(note.id)
+    return { id: note.id, ...point(note), text: note.text, tone: note.tone }
+  })
+  const edges = data.edges.map(item => {
+    const edge = legacy && Array.isArray(item) ? newEdge(...item) : item
+    if (!ids.has(edge?.source) || !ids.has(edge?.destination) || !Array.isArray(edge?.bends))
+      throw Error('Invalid connection or missing note.')
+    return { source: edge.source, destination: edge.destination, bends: edge.bends.map(point),
+      start: anchor(edge.start), end: anchor(edge.end) }
+  })
+  return { schemaVersion: 1, boardId, title: data.title, example: data.example, notes, edges }
+}
 
 function loadBoard() {
   try {
@@ -1190,6 +1257,65 @@ canvas.addEventListener('keydown', event => {
   canvas.focus({ preventScroll: true })
 })
 
+const boardFile = $('board-file')
+const boardDialog = $('board-dialog')
+let pendingBoard = null
+$('import-board').addEventListener('click', () => boardFile.click())
+boardFile.addEventListener('change', async () => {
+  const file = boardFile.files[0]
+  boardFile.value = ''
+  if (!file) return
+  try {
+    pendingBoard = parseBoard(await file.text())
+    $('import-message').textContent = `Replace the current board with “${pendingBoard.title}” (${pendingBoard.notes.length} notes, ${pendingBoard.edges.length} connections)?`
+  } catch (error) {
+    pendingBoard = null
+    $('import-message').textContent = 'Could not import this board. ' + (error instanceof SyntaxError ? 'Invalid JSON.' : error.message)
+  }
+  $('replace-board').hidden = !pendingBoard
+  boardDialog.returnValue = ''
+  boardDialog.showModal()
+})
+boardDialog.querySelector('form').addEventListener('submit', event => {
+  const next = pendingBoard
+  pendingBoard = null
+  if (event.submitter?.value !== 'replace' || !next) return
+  finishEdit()
+  selectedNote = selectedEdge = activeBend = insertion = draft = null
+  commit(() => { board = next })
+  title.value = board.title
+  renderNotes()
+  fitView()
+})
+$('export-board').addEventListener('click', () => {
+  const snapshot = exportBoard()
+  const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = (snapshot.title.replace(/[^\p{L}\p{N} _-]/gu, '_').trim().slice(0, 80) || 'Board') + '.threadline.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+})
+
+async function registerBoardTool() {
+  if (typeof document.modelContext?.registerTool !== 'function') return
+  try {
+    await document.modelContext.registerTool({
+      name: 'export_board',
+      description: 'Read the entire current Threadline board, including note text, positions and connections.',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      annotations: { readOnlyHint: true, untrustedContentHint: true },
+      execute(input) {
+        if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length)
+          throw Error('export_board expects an empty object.')
+        return exportBoard()
+      },
+    })
+  } catch {
+    console.warn('Threadline could not register export_board.')
+  }
+}
+registerBoardTool()
 $('new-note').addEventListener('click', newCenteredNote)
 $('first-note').addEventListener('click', newCenteredNote)
 $('draw-connection').addEventListener('click', () => {
