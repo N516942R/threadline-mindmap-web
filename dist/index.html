@@ -1,0 +1,1265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Write Markdown notes and connect them on a quiet canvas.">
+  <meta name="theme-color" content="#18191e">
+  <title>Threadline</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f8ad95'/%3E%3Cpath d='M9 10h14m-7 0v13m0-7 7 6' fill='none' stroke='%23272327' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+:root {
+  color-scheme: dark;
+  --canvas: #18191e;
+  --panel: #212228;
+  --border: #34353f;
+  --text: #f0eef2;
+  --muted: #aaa9b6;
+  --accent: #f8ad95;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--canvas);
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+[hidden] { display: none !important; }
+[data-icon] { display: inline-flex; flex: none; }
+[data-icon] svg { width: 18px; height: 18px; }
+.topbar {
+  position: relative; z-index: 3; min-height: 67px; padding: 0 25px; display: grid;
+  grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center;
+  background: #1d1e24; border-bottom: 1px solid #30313a;
+}
+.brand { display: flex; align-items: center; gap: 11px; font-size: 1.075rem; font-weight: 690; letter-spacing: -.025em; }
+.brand-icon, .empty-icon { border-radius: 9px; width: 33px; height: 33px; display: grid; place-items: center; background: var(--accent); color: #271f22; }
+.brand-icon svg { width: 21px; height: 21px; }
+.board-heading { display: flex; align-items: center; gap: 8px; color: var(--muted); min-width: 0; }
+.board-heading input { width: clamp(100px, 17vw, 205px); border: 1px solid transparent; background: transparent; padding: 6px 5px; border-radius: 5px; text-align: center; color: var(--text); font-size: .9rem; font-weight: 600; text-overflow: ellipsis; }
+.board-heading input:hover { background: #282931; border-color: var(--border); }
+.title-edit svg { width: 14px; height: 14px; }
+.header-actions { justify-self: end; display: flex; align-items: center; gap: 23px; }
+.save-status { display: flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--muted); font-size: .8rem; }
+.save-status svg { color: #acbea9; width: 15px; height: 15px; }
+.primary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid transparent; border-radius: 8px; padding: 9px 13px; white-space: nowrap; color: #231b1c; background: var(--accent); font-size: .875rem; font-weight: 700; }
+.primary:hover { background: #ffc1af; }
+#canvas {
+  flex: 1; position: relative; overflow: hidden; touch-action: none;
+  background-color: var(--canvas);
+  background-image: radial-gradient(circle, #494a56 1px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+#canvas:focus-visible { outline-offset: -2px; }
+#canvas.dragging, #canvas.dragging * { cursor: grabbing !important; user-select: none; }
+#world { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; }
+#edges { position: absolute; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.edge-control { pointer-events: none; cursor: pointer; }
+.edge-hit { stroke: transparent; stroke-width: 20; fill: none; pointer-events: stroke; }
+.edge-line { stroke: #828092; stroke-width: 1.8; fill: none; }
+.edge-control:hover .edge-line, .edge-control:focus-visible .edge-line, .edge-control.selected .edge-line { stroke: var(--accent); }
+.canvas-heading { position: absolute; top: 27px; left: 28px; pointer-events: none; padding: 0 10px 6px 0; text-shadow: 0 2px 6px var(--canvas), 0 0 8px var(--canvas); }
+.canvas-heading h1 { font-size: 1.0625rem; margin: 0 0 4px; font-weight: 650; letter-spacing: -.015em; }
+.canvas-heading p { margin: 0; color: var(--muted); font-size: .875rem; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 3px 14px #0003; }
+.history { position: absolute; top: 26px; right: 26px; display: flex; padding: 3px; gap: 2px; }
+.icon-button { display: inline-grid; place-items: center; padding: 0; width: 34px; height: 34px; border: 0; border-radius: 6px; color: #c6c4d0; background: transparent; flex: none; }
+.icon-button:hover:not(:disabled), .zoom-value:hover, .quiet:hover { background: #32333d; color: var(--text); }
+.icon-button:disabled { opacity: .35; cursor: default; }
+.note {
+  --note-accent: #9c9aae;
+  position: absolute; width: 278px; pointer-events: auto; color: var(--text);
+  background: #25262e; border: 1px solid #40414e; border-radius: 12px;
+  box-shadow: 0 7px 20px #0004; cursor: default;
+}
+.note[data-tone="peach"] { --note-accent: #f8ad95; background: #30272c; border-color: #704e51; }
+.note[data-tone="lavender"] { --note-accent: #c1a8f4; }
+.note[data-tone="green"] { --note-accent: #a7cfb6; }
+.note[data-tone="blue"] { --note-accent: #9dbbe9; }
+.note[data-tone="gold"] { --note-accent: #e4c384; }
+.note.selected, .note.editing { border-color: var(--note-accent); z-index: 1; }
+.note.source { outline: 2px solid var(--accent); outline-offset: 4px; }
+.connecting .note:not(.source) { cursor: pointer; }
+.connecting .note:not(.source):hover { outline: 2px solid var(--accent); outline-offset: 4px; }
+.note-bar { height: 37px; display: flex; justify-content: space-between; align-items: center; margin: 3px 5px 0 13px; cursor: grab; }
+.note-type { display: flex; align-items: center; gap: 7px; color: var(--note-accent); font-size: .78rem; font-weight: 640; }
+.note-type svg { width: 14px; height: 14px; }
+.note-actions { display: flex; align-items: center; }
+.note-actions .icon-button { width: 28px; height: 28px; color: #b9b6c4; }
+.note-actions svg { width: 16px; height: 16px; }
+.note .remove, .note .edit, .note .done { display: none; }
+.note.selected:not(.editing) .remove, .note.selected:not(.editing) .edit { display: inline-grid; }
+.note.editing .done { display: inline-flex; }
+.note.editing .connect { display: none; }
+.note .done { border-radius: 6px; color: var(--accent); align-items: center; height: 28px; }
+.note-text { padding: 2px 16px 16px; min-height: 57px; font-size: 1rem; line-height: 1.48; overflow-wrap: anywhere; cursor: text; }
+.note-text :first-child { margin-top: 0; }
+.note-text :last-child { margin-bottom: 0; }
+.note-text h1, .note-text h2, .note-text h3, .note-text h4, .note-text h5, .note-text h6 { font-size: 1.16rem; line-height: 1.3; letter-spacing: -.026em; margin: .65em 0 .35em; }
+.note-text h1 { font-size: 1.37rem; }
+.note-text p, .note-text ul, .note-text ol, .note-text pre, .note-text blockquote { margin: .48em 0; color: #c1becb; }
+.note-text ul, .note-text ol { padding-left: 1.2em; }
+.note-text li + li { margin-top: .13em; }
+.note-text code { font: .9em ui-monospace, monospace; background: #17181d; border-radius: 4px; padding: 1px 4px; }
+.note-text pre { background: #17181d; padding: 8px; border-radius: 5px; overflow: auto; }
+.note-text pre code { padding: 0; }
+.note-text blockquote { border-left: 2px solid var(--note-accent); padding: 0 0 0 .6em; }
+.note-text a { color: var(--note-accent); text-underline-offset: 3px; }
+.note-text hr { border: 0; border-top: 1px solid var(--border); }
+.note-text .placeholder { color: var(--muted); font-style: italic; }
+.markdown-input { display: block; width: calc(100% - 24px); margin: 0 12px 12px; min-height: 113px; max-height: 65vh; padding: 8px; resize: vertical; background: #1b1c22; border: 1px solid #42434e; border-radius: 7px; outline-offset: 1px; font: .92rem/1.5 ui-monospace, monospace; touch-action: pan-y; }
+.bottom { position: absolute; bottom: 23px; left: 26px; right: 26px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; pointer-events: none; }
+.bottom > * { pointer-events: auto; }
+.zoom { display: flex; align-items: center; justify-self: start; padding: 3px; gap: 2px; }
+.zoom-value { border: none; background: transparent; min-width: 48px; height: 34px; border-radius: 6px; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.separator { display: block; height: 17px; width: 1px; background: var(--border); margin: 0 3px; }
+.hint { color: var(--muted); display: flex; align-items: center; gap: 8px; font-size: .875rem; border-radius: 8px; padding: 8px 11px; background: var(--canvas); white-space: nowrap; }
+.hint-dot { padding: 0 5px; }
+.quiet { color: var(--muted); padding: 6px 9px; border: 0; background: transparent; border-radius: 7px; font-size: .875rem; }
+.empty { position: absolute; top: 47%; left: 50%; width: min(320px, 90%); padding: 22px 16px; transform: translate(-50%, -50%); text-align: center; pointer-events: none; border-radius: 15px; background: var(--canvas); }
+.empty-icon { margin: auto; width: 45px; height: 45px; background: #3b2e33; color: var(--accent); }
+.empty h2 { margin: 13px 0 7px; font-size: 1.25rem; }
+.empty p { margin: 0 0 16px; color: var(--muted); }
+.empty button { pointer-events: auto; }
+@media (max-width: 760px) {
+  .topbar { padding: 0 12px; gap: 6px; }
+  .save-status { display: none; }
+  .board-heading > span { display: none; }
+  .canvas-heading { left: 14px; top: 16px; }
+  .history { right: 14px; top: 15px; }
+  .bottom { left: 12px; right: 12px; bottom: 13px; grid-template-columns: 1fr 1fr; }
+  .hint { display: none; }
+}
+@media (max-width: 400px) {
+  .brand > span:last-child { display: none; }
+  .board-heading input { width: 125px; }
+}
+.note-text img { display: block; max-width: 100%; height: auto; }
+.note-text table { border-collapse: collapse; display: block; overflow: auto; }
+.note-text th, .note-text td { padding: 3px 7px; border: 1px solid var(--border); }
+
+.edge-draft { stroke: var(--accent); stroke-width: 1.8; stroke-dasharray: 6 6; fill: none; opacity: .8; }
+#edge-handles { position: absolute; z-index: 2; pointer-events: none; }
+.edge-handle {
+  position: absolute; transform: translate(-50%, -50%) scale(var(--inverse-zoom, 1));
+  width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; background: transparent; pointer-events: auto; cursor: grab;
+}
+.edge-handle::after {
+  content: ""; width: 9px; height: 9px; border: 2px solid var(--accent);
+  background: var(--canvas); border-radius: 50%; pointer-events: none;
+}
+.edge-handle.endpoint::after { border-radius: 2px; }
+.edge-handle:hover::after, .edge-handle.active::after { background: var(--accent); }
+.connection-panel {
+  position: absolute; z-index: 2; bottom: 78px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 5px; padding: 4px; font-size: .875rem;
+  width: max-content; max-width: calc(100% - 24px);
+}
+.toolbar-label { padding: 0 8px; color: var(--muted); }
+#connect-prompt { gap: 9px; padding-left: 11px; }
+#connect-prompt > [data-icon] { color: var(--accent); }
+.board-actions { display: flex; justify-self: end; gap: 7px; }
+.board-actions .quiet {
+  display: inline-flex; gap: 6px; align-items: center; white-space: nowrap;
+  min-height: 36px; border: 1px solid var(--border); background: var(--panel);
+}
+.board-actions .quiet:hover { background: #30313a; }
+#draw-connection[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+#draw-connection:disabled { opacity: .45; cursor: default; }
+.hint { justify-self: center; }
+@media (max-width: 1050px) { .hint { display: none; } .bottom { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) {
+  .board-actions { position: absolute; right: 0; bottom: 0; flex-direction: column-reverse; gap: 4px; align-items: end; }
+  .connection-panel { bottom: 91px; }
+}
+</style>
+  
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon" data-icon="brand"></span><span>Threadline</span></div>
+    <div class="board-heading"><span data-icon="board"></span><input id="board-title" aria-label="Board name" maxlength="80" spellcheck="false"><span class="title-edit" data-icon="edit"></span></div>
+    <div class="header-actions">
+      <div id="save-status" class="save-status" role="status"><span data-icon="check"></span><span id="save-label">Saved locally</span></div>
+      <button id="new-note" class="primary"><span data-icon="plus"></span><span>New note</span></button>
+    </div>
+  </header>
+
+  <main id="canvas" aria-label="Mind map canvas" tabindex="0">
+    <div id="world">
+      <svg id="edges" aria-label="Connections" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="notes"></div>
+      <div id="edge-handles" aria-label="Connection handles"></div>
+    </div>
+
+    <div class="canvas-heading">
+      <h1>Mind map</h1>
+      <p id="counts"></p>
+    </div>
+
+    <div class="history panel" aria-label="Edit history">
+      <button id="undo" class="icon-button" aria-label="Undo" title="Undo"><span data-icon="undo"></span></button>
+      <button id="redo" class="icon-button" aria-label="Redo" title="Redo"><span data-icon="redo"></span></button>
+    </div>
+
+    <div id="empty" class="empty" hidden>
+      <span class="empty-icon" data-icon="note"></span>
+      <h2>Start with a note</h2>
+      <p>Double-click anywhere on the canvas to write.</p>
+      <button id="first-note" class="primary"><span data-icon="plus"></span> New note</button>
+    </div>
+
+    <div id="connect-prompt" class="connection-panel panel" hidden>
+      <span data-icon="link"></span><span id="connect-instructions" role="status"></span><button id="cancel-connect" class="quiet">Cancel</button>
+    </div>
+    <div id="edge-toolbar" class="connection-panel panel" role="group" aria-label="Edit connection" hidden>
+      <span class="toolbar-label">Connection</span>
+      <button id="add-bend" class="icon-button" aria-label="Add bend point" title="Add bend point"><span data-icon="plus"></span></button>
+      <button id="remove-bend" class="icon-button" aria-label="Remove bend point" title="Remove selected bend point"><span data-icon="minus"></span></button>
+      <span class="separator"></span>
+      <button id="remove-edge" class="icon-button" aria-label="Delete connection" title="Delete connection"><span data-icon="trash"></span></button>
+    </div>
+
+    <div class="bottom">
+      <div class="zoom panel" aria-label="Canvas view">
+        <button id="zoom-out" class="icon-button" title="Zoom out" aria-label="Zoom out"><span data-icon="minus"></span></button>
+        <button id="zoom-value" class="zoom-value" title="Reset zoom" aria-label="Reset zoom to 100 percent">100%</button>
+        <button id="zoom-in" class="icon-button" title="Zoom in" aria-label="Zoom in"><span data-icon="plus"></span></button>
+        <span class="separator"></span>
+        <button id="fit" class="icon-button" title="Fit notes to view" aria-label="Fit notes to view"><span data-icon="fit"></span></button>
+      </div>
+      <div class="hint"><span data-icon="mouse"></span> <span>Double-click to write <span class="hint-dot">·</span> Drag the background to pan</span></div>
+      <div class="board-actions">
+        <button id="draw-connection" class="quiet" aria-pressed="false"><span data-icon="link"></span>Draw connection</button>
+        <button id="clear-example" class="quiet">Start blank</button>
+      </div>
+    </div>
+  </main>
+<script>
+/*
+# License information
+
+## Contribution License Agreement
+
+If you contribute code to this project, you are implicitly allowing your code
+to be distributed under the MIT license. You are also implicitly verifying that
+all code is your original work. `</legalese>`
+
+## Marked
+
+Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/)
+Copyright (c) 2011-2018, Christopher Jeffrey (https://github.com/chjj/)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+## Markdown
+
+Copyright © 2004, John Gruber
+http://daringfireball.net/
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+* Neither the name “Markdown” nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+This software is provided by the copyright holders and contributors “as is” and any express or implied warranties, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose are disclaimed. In no event shall the copyright owner or contributors be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of the use of this software, even if advised of the possibility of such damage.
+
+*/
+/**
+ * marked v17.0.5 - a markdown parser
+ * Copyright (c) 2018-2026, MarkedJS. (MIT License)
+ * Copyright (c) 2011-2018, Christopher Jeffrey. (MIT License)
+ * https://github.com/markedjs/marked
+ */
+
+/**
+ * DO NOT EDIT THIS FILE
+ * The code in this file is generated from files in ./src/
+ */
+(function(g,f){if(typeof exports=="object"&&typeof module<"u"){module.exports=f()}else if("function"==typeof define && define.amd){define("marked",f)}else {g["marked"]=f()}}(typeof globalThis < "u" ? globalThis : typeof self < "u" ? self : this,function(){var exports={};var __exports=exports;var module={exports};
+"use strict";var G=Object.defineProperty;var Re=Object.getOwnPropertyDescriptor;var Te=Object.getOwnPropertyNames;var Oe=Object.prototype.hasOwnProperty;var we=(l,e)=>{for(var t in e)G(l,t,{get:e[t],enumerable:!0})},ye=(l,e,t,n)=>{if(e&&typeof e=="object"||typeof e=="function")for(let r of Te(e))!Oe.call(l,r)&&r!==t&&G(l,r,{get:()=>e[r],enumerable:!(n=Re(e,r))||n.enumerable});return l};var Pe=l=>ye(G({},"__esModule",{value:!0}),l);var xt={};we(xt,{Hooks:()=>P,Lexer:()=>x,Marked:()=>A,Parser:()=>b,Renderer:()=>y,TextRenderer:()=>S,Tokenizer:()=>w,defaults:()=>R,getDefaults:()=>_,lexer:()=>mt,marked:()=>g,options:()=>pt,parse:()=>gt,parseInline:()=>dt,parser:()=>ft,setOptions:()=>ct,use:()=>ht,walkTokens:()=>kt});module.exports=Pe(xt);function _(){return{async:!1,breaks:!1,extensions:null,gfm:!0,hooks:null,pedantic:!1,renderer:null,silent:!1,tokenizer:null,walkTokens:null}}var R=_();function N(l){R=l}var L={exec:()=>null};function k(l,e=""){let t=typeof l=="string"?l:l.source,n={replace:(r,i)=>{let s=typeof i=="string"?i:i.source;return s=s.replace(m.caret,"$1"),t=t.replace(r,s),n},getRegex:()=>new RegExp(t,e)};return n}var Se=(()=>{try{return!!new RegExp("(?<=1)(?<!1)")}catch{return!1}})(),m={codeRemoveIndent:/^(?: {1,4}| {0,3}\t)/gm,outputLinkReplace:/\\([\[\]])/g,indentCodeCompensation:/^(\s+)(?:```)/,beginningSpace:/^\s+/,endingHash:/#$/,startingSpaceChar:/^ /,endingSpaceChar:/ $/,nonSpaceChar:/[^ ]/,newLineCharGlobal:/\n/g,tabCharGlobal:/\t/g,multipleSpaceGlobal:/\s+/g,blankLine:/^[ \t]*$/,doubleBlankLine:/\n[ \t]*\n[ \t]*$/,blockquoteStart:/^ {0,3}>/,blockquoteSetextReplace:/\n {0,3}((?:=+|-+) *)(?=\n|$)/g,blockquoteSetextReplace2:/^ {0,3}>[ \t]?/gm,listReplaceNesting:/^ {1,4}(?=( {4})*[^ ])/g,listIsTask:/^\[[ xX]\] +\S/,listReplaceTask:/^\[[ xX]\] +/,listTaskCheckbox:/\[[ xX]\]/,anyLine:/\n.*\n/,hrefBrackets:/^<(.*)>$/,tableDelimiter:/[:|]/,tableAlignChars:/^\||\| *$/g,tableRowBlankLine:/\n[ \t]*$/,tableAlignRight:/^ *-+: *$/,tableAlignCenter:/^ *:-+: *$/,tableAlignLeft:/^ *:-+ *$/,startATag:/^<a /i,endATag:/^<\/a>/i,startPreScriptTag:/^<(pre|code|kbd|script)(\s|>)/i,endPreScriptTag:/^<\/(pre|code|kbd|script)(\s|>)/i,startAngleBracket:/^</,endAngleBracket:/>$/,pedanticHrefTitle:/^([^'"]*[^\s])\s+(['"])(.*)\2/,unicodeAlphaNumeric:/[\p{L}\p{N}]/u,escapeTest:/[&<>"']/,escapeReplace:/[&<>"']/g,escapeTestNoEncode:/[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/,escapeReplaceNoEncode:/[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/g,caret:/(^|[^\[])\^/g,percentDecode:/%25/g,findPipe:/\|/g,splitPipe:/ \|/,slashPipe:/\\\|/g,carriageReturn:/\r\n|\r/g,spaceLine:/^ +$/gm,notSpaceStart:/^\S*/,endingNewline:/\n$/,listItemRegex:l=>new RegExp(`^( {0,3}${l})((?:[	 ][^\\n]*)?(?:\\n|$))`),nextBulletRegex:l=>new RegExp(`^ {0,${Math.min(3,l-1)}}(?:[*+-]|\\d{1,9}[.)])((?:[ 	][^\\n]*)?(?:\\n|$))`),hrRegex:l=>new RegExp(`^ {0,${Math.min(3,l-1)}}((?:- *){3,}|(?:_ *){3,}|(?:\\* *){3,})(?:\\n+|$)`),fencesBeginRegex:l=>new RegExp(`^ {0,${Math.min(3,l-1)}}(?:\`\`\`|~~~)`),headingBeginRegex:l=>new RegExp(`^ {0,${Math.min(3,l-1)}}#`),htmlBeginRegex:l=>new RegExp(`^ {0,${Math.min(3,l-1)}}<(?:[a-z].*>|!--)`,"i"),blockquoteBeginRegex:l=>new RegExp(`^ {0,${Math.min(3,l-1)}}>`)},$e=/^(?:[ \t]*(?:\n|$))+/,_e=/^((?: {4}| {0,3}\t)[^\n]+(?:\n(?:[ \t]*(?:\n|$))*)?)+/,Le=/^ {0,3}(`{3,}(?=[^`\n]*(?:\n|$))|~{3,})([^\n]*)(?:\n|$)(?:|([\s\S]*?)(?:\n|$))(?: {0,3}\1[~`]* *(?=\n|$)|$)/,B=/^ {0,3}((?:-[\t ]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})(?:\n+|$)/,Me=/^ {0,3}(#{1,6})(?=\s|$)(.*)(?:\n+|$)/,j=/ {0,3}(?:[*+-]|\d{1,9}[.)])/,ie=/^(?!bull |blockCode|fences|blockquote|heading|html|table)((?:.|\n(?!\s*?\n|bull |blockCode|fences|blockquote|heading|html|table))+?)\n {0,3}(=+|-+) *(?:\n+|$)/,oe=k(ie).replace(/bull/g,j).replace(/blockCode/g,/(?: {4}| {0,3}\t)/).replace(/fences/g,/ {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g,/ {0,3}>/).replace(/heading/g,/ {0,3}#{1,6}/).replace(/html/g,/ {0,3}<[^\n>]+>\n/).replace(/\|table/g,"").getRegex(),ze=k(ie).replace(/bull/g,j).replace(/blockCode/g,/(?: {4}| {0,3}\t)/).replace(/fences/g,/ {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g,/ {0,3}>/).replace(/heading/g,/ {0,3}#{1,6}/).replace(/html/g,/ {0,3}<[^\n>]+>\n/).replace(/table/g,/ {0,3}\|?(?:[:\- ]*\|)+[\:\- ]*\n/).getRegex(),F=/^([^\n]+(?:\n(?!hr|heading|lheading|blockquote|fences|list|html|table| +\n)[^\n]+)*)/,Ee=/^[^\n]+/,U=/(?!\s*\])(?:\\[\s\S]|[^\[\]\\])+/,Ie=k(/^ {0,3}\[(label)\]: *(?:\n[ \t]*)?([^<\s][^\s]*|<.*?>)(?:(?: +(?:\n[ \t]*)?| *\n[ \t]*)(title))? *(?:\n+|$)/).replace("label",U).replace("title",/(?:"(?:\\"?|[^"\\])*"|'[^'\n]*(?:\n[^'\n]+)*\n?'|\([^()]*\))/).getRegex(),Ae=k(/^(bull)([ \t][^\n]+?)?(?:\n|$)/).replace(/bull/g,j).getRegex(),v="address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul",K=/<!--(?:-?>|[\s\S]*?(?:-->|$))/,Ce=k("^ {0,3}(?:<(script|pre|style|textarea)[\\s>][\\s\\S]*?(?:</\\1>[^\\n]*\\n+|$)|comment[^\\n]*(\\n+|$)|<\\?[\\s\\S]*?(?:\\?>\\n*|$)|<![A-Z][\\s\\S]*?(?:>\\n*|$)|<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>\\n*|$)|</?(tag)(?: +|\\n|/?>)[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|<(?!script|pre|style|textarea)([a-z][\\w-]*)(?:attribute)*? */?>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|</(?!script|pre|style|textarea)[a-z][\\w-]*\\s*>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$))","i").replace("comment",K).replace("tag",v).replace("attribute",/ +[a-zA-Z:_][\w.:-]*(?: *= *"[^"\n]*"| *= *'[^'\n]*'| *= *[^\s"'=<>`]+)?/).getRegex(),ae=k(F).replace("hr",B).replace("heading"," {0,3}#{1,6}(?:\\s|$)").replace("|lheading","").replace("|table","").replace("blockquote"," {0,3}>").replace("fences"," {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list"," {0,3}(?:[*+-]|1[.)])[ \\t]").replace("html","</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag",v).getRegex(),Be=k(/^( {0,3}> ?(paragraph|[^\n]*)(?:\n|$))+/).replace("paragraph",ae).getRegex(),W={blockquote:Be,code:_e,def:Ie,fences:Le,heading:Me,hr:B,html:Ce,lheading:oe,list:Ae,newline:$e,paragraph:ae,table:L,text:Ee},re=k("^ *([^\\n ].*)\\n {0,3}((?:\\| *)?:?-+:? *(?:\\| *:?-+:? *)*(?:\\| *)?)(?:\\n((?:(?! *\\n|hr|heading|blockquote|code|fences|list|html).*(?:\\n|$))*)\\n*|$)").replace("hr",B).replace("heading"," {0,3}#{1,6}(?:\\s|$)").replace("blockquote"," {0,3}>").replace("code","(?: {4}| {0,3}	)[^\\n]").replace("fences"," {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list"," {0,3}(?:[*+-]|1[.)])[ \\t]").replace("html","</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag",v).getRegex(),De={...W,lheading:ze,table:re,paragraph:k(F).replace("hr",B).replace("heading"," {0,3}#{1,6}(?:\\s|$)").replace("|lheading","").replace("table",re).replace("blockquote"," {0,3}>").replace("fences"," {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list"," {0,3}(?:[*+-]|1[.)])[ \\t]").replace("html","</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag",v).getRegex()},qe={...W,html:k(`^ *(?:comment *(?:\\n|\\s*$)|<(tag)[\\s\\S]+?</\\1> *(?:\\n{2,}|\\s*$)|<tag(?:"[^"]*"|'[^']*'|\\s[^'"/>\\s]*)*?/?> *(?:\\n{2,}|\\s*$))`).replace("comment",K).replace(/tag/g,"(?!(?:a|em|strong|small|s|cite|q|dfn|abbr|data|time|code|var|samp|kbd|sub|sup|i|b|u|mark|ruby|rt|rp|bdi|bdo|span|br|wbr|ins|del|img)\\b)\\w+(?!:|[^\\w\\s@]*@)\\b").getRegex(),def:/^ *\[([^\]]+)\]: *<?([^\s>]+)>?(?: +(["(][^\n]+[")]))? *(?:\n+|$)/,heading:/^(#{1,6})(.*)(?:\n+|$)/,fences:L,lheading:/^(.+?)\n {0,3}(=+|-+) *(?:\n+|$)/,paragraph:k(F).replace("hr",B).replace("heading",` *#{1,6} *[^
+]`).replace("lheading",oe).replace("|table","").replace("blockquote"," {0,3}>").replace("|fences","").replace("|list","").replace("|html","").replace("|tag","").getRegex()},ve=/^\\([!"#$%&'()*+,\-./:;<=>?@\[\]\\^_`{|}~])/,He=/^(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/,le=/^( {2,}|\\)\n(?!\s*$)/,Ze=/^(`+|[^`])(?:(?= {2,}\n)|[\s\S]*?(?:(?=[\\<!\[`*_]|\b_|$)|[^ ](?= {2,}\n)))/,z=/[\p{P}\p{S}]/u,H=/[\s\p{P}\p{S}]/u,X=/[^\s\p{P}\p{S}]/u,Ge=k(/^((?![*_])punctSpace)/,"u").replace(/punctSpace/g,H).getRegex(),ue=/(?!~)[\p{P}\p{S}]/u,Ne=/(?!~)[\s\p{P}\p{S}]/u,Qe=/(?:[^\s\p{P}\p{S}]|~)/u,je=k(/link|precode-code|html/,"g").replace("link",/\[(?:[^\[\]`]|(?<a>`+)[^`]+\k<a>(?!`))*?\]\((?:\\[\s\S]|[^\\\(\)]|\((?:\\[\s\S]|[^\\\(\)])*\))*\)/).replace("precode-",Se?"(?<!`)()":"(^^|[^`])").replace("code",/(?<b>`+)[^`]+\k<b>(?!`)/).replace("html",/<(?! )[^<>]*?>/).getRegex(),pe=/^(?:\*+(?:((?!\*)punct)|([^\s*]))?)|^_+(?:((?!_)punct)|([^\s_]))?/,Fe=k(pe,"u").replace(/punct/g,z).getRegex(),Ue=k(pe,"u").replace(/punct/g,ue).getRegex(),ce="^[^_*]*?__[^_*]*?\\*[^_*]*?(?=__)|[^*]+(?=[^*])|(?!\\*)punct(\\*+)(?=[\\s]|$)|notPunctSpace(\\*+)(?!\\*)(?=punctSpace|$)|(?!\\*)punctSpace(\\*+)(?=notPunctSpace)|[\\s](\\*+)(?!\\*)(?=punct)|(?!\\*)punct(\\*+)(?!\\*)(?=punct)|notPunctSpace(\\*+)(?=notPunctSpace)",Ke=k(ce,"gu").replace(/notPunctSpace/g,X).replace(/punctSpace/g,H).replace(/punct/g,z).getRegex(),We=k(ce,"gu").replace(/notPunctSpace/g,Qe).replace(/punctSpace/g,Ne).replace(/punct/g,ue).getRegex(),Xe=k("^[^_*]*?\\*\\*[^_*]*?_[^_*]*?(?=\\*\\*)|[^_]+(?=[^_])|(?!_)punct(_+)(?=[\\s]|$)|notPunctSpace(_+)(?!_)(?=punctSpace|$)|(?!_)punctSpace(_+)(?=notPunctSpace)|[\\s](_+)(?!_)(?=punct)|(?!_)punct(_+)(?!_)(?=punct)","gu").replace(/notPunctSpace/g,X).replace(/punctSpace/g,H).replace(/punct/g,z).getRegex(),Je=k(/^~~?(?:((?!~)punct)|[^\s~])/,"u").replace(/punct/g,z).getRegex(),Ve="^[^~]+(?=[^~])|(?!~)punct(~~?)(?=[\\s]|$)|notPunctSpace(~~?)(?!~)(?=punctSpace|$)|(?!~)punctSpace(~~?)(?=notPunctSpace)|[\\s](~~?)(?!~)(?=punct)|(?!~)punct(~~?)(?!~)(?=punct)|notPunctSpace(~~?)(?=notPunctSpace)",Ye=k(Ve,"gu").replace(/notPunctSpace/g,X).replace(/punctSpace/g,H).replace(/punct/g,z).getRegex(),et=k(/\\(punct)/,"gu").replace(/punct/g,z).getRegex(),tt=k(/^<(scheme:[^\s\x00-\x1f<>]*|email)>/).replace("scheme",/[a-zA-Z][a-zA-Z0-9+.-]{1,31}/).replace("email",/[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+(@)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+(?![-_])/).getRegex(),nt=k(K).replace("(?:-->|$)","-->").getRegex(),rt=k("^comment|^</[a-zA-Z][\\w:-]*\\s*>|^<[a-zA-Z][\\w-]*(?:attribute)*?\\s*/?>|^<\\?[\\s\\S]*?\\?>|^<![a-zA-Z]+\\s[\\s\\S]*?>|^<!\\[CDATA\\[[\\s\\S]*?\\]\\]>").replace("comment",nt).replace("attribute",/\s+[a-zA-Z:_][\w.:-]*(?:\s*=\s*"[^"]*"|\s*=\s*'[^']*'|\s*=\s*[^\s"'=<>`]+)?/).getRegex(),q=/(?:\[(?:\\[\s\S]|[^\[\]\\])*\]|\\[\s\S]|`+(?!`)[^`]*?`+(?!`)|``+(?=\])|[^\[\]\\`])*?/,st=k(/^!?\[(label)\]\(\s*(href)(?:(?:[ \t]+(?:\n[ \t]*)?|\n[ \t]*)(title))?\s*\)/).replace("label",q).replace("href",/<(?:\\.|[^\n<>\\])+>|[^ \t\n\x00-\x1f]*/).replace("title",/"(?:\\"?|[^"\\])*"|'(?:\\'?|[^'\\])*'|\((?:\\\)?|[^)\\])*\)/).getRegex(),he=k(/^!?\[(label)\]\[(ref)\]/).replace("label",q).replace("ref",U).getRegex(),ke=k(/^!?\[(ref)\](?:\[\])?/).replace("ref",U).getRegex(),it=k("reflink|nolink(?!\\()","g").replace("reflink",he).replace("nolink",ke).getRegex(),se=/[hH][tT][tT][pP][sS]?|[fF][tT][pP]/,J={_backpedal:L,anyPunctuation:et,autolink:tt,blockSkip:je,br:le,code:He,del:L,delLDelim:L,delRDelim:L,emStrongLDelim:Fe,emStrongRDelimAst:Ke,emStrongRDelimUnd:Xe,escape:ve,link:st,nolink:ke,punctuation:Ge,reflink:he,reflinkSearch:it,tag:rt,text:Ze,url:L},ot={...J,link:k(/^!?\[(label)\]\((.*?)\)/).replace("label",q).getRegex(),reflink:k(/^!?\[(label)\]\s*\[([^\]]*)\]/).replace("label",q).getRegex()},Q={...J,emStrongRDelimAst:We,emStrongLDelim:Ue,delLDelim:Je,delRDelim:Ye,url:k(/^((?:protocol):\/\/|www\.)(?:[a-zA-Z0-9\-]+\.?)+[^\s<]*|^email/).replace("protocol",se).replace("email",/[A-Za-z0-9._+-]+(@)[a-zA-Z0-9-_]+(?:\.[a-zA-Z0-9-_]*[a-zA-Z0-9])+(?![-_])/).getRegex(),_backpedal:/(?:[^?!.,:;*_'"~()&]+|\([^)]*\)|&(?![a-zA-Z0-9]+;$)|[?!.,:;*_'"~)]+(?!$))+/,del:/^(~~?)(?=[^\s~])((?:\\[\s\S]|[^\\])*?(?:\\[\s\S]|[^\s~\\]))\1(?=[^~]|$)/,text:k(/^([`~]+|[^`~])(?:(?= {2,}\n)|(?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)|[\s\S]*?(?:(?=[\\<!\[`*~_]|\b_|protocol:\/\/|www\.|$)|[^ ](?= {2,}\n)|[^a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-](?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)))/).replace("protocol",se).getRegex()},at={...Q,br:k(le).replace("{2,}","*").getRegex(),text:k(Q.text).replace("\\b_","\\b_| {2,}\\n").replace(/\{2,\}/g,"*").getRegex()},D={normal:W,gfm:De,pedantic:qe},E={normal:J,gfm:Q,breaks:at,pedantic:ot};var lt={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"},de=l=>lt[l];function O(l,e){if(e){if(m.escapeTest.test(l))return l.replace(m.escapeReplace,de)}else if(m.escapeTestNoEncode.test(l))return l.replace(m.escapeReplaceNoEncode,de);return l}function V(l){try{l=encodeURI(l).replace(m.percentDecode,"%")}catch{return null}return l}function Y(l,e){let t=l.replace(m.findPipe,(i,s,a)=>{let o=!1,u=s;for(;--u>=0&&a[u]==="\\";)o=!o;return o?"|":" |"}),n=t.split(m.splitPipe),r=0;if(n[0].trim()||n.shift(),n.length>0&&!n.at(-1)?.trim()&&n.pop(),e)if(n.length>e)n.splice(e);else for(;n.length<e;)n.push("");for(;r<n.length;r++)n[r]=n[r].trim().replace(m.slashPipe,"|");return n}function I(l,e,t){let n=l.length;if(n===0)return"";let r=0;for(;r<n;){let i=l.charAt(n-r-1);if(i===e&&!t)r++;else if(i!==e&&t)r++;else break}return l.slice(0,n-r)}function ge(l,e){if(l.indexOf(e[1])===-1)return-1;let t=0;for(let n=0;n<l.length;n++)if(l[n]==="\\")n++;else if(l[n]===e[0])t++;else if(l[n]===e[1]&&(t--,t<0))return n;return t>0?-2:-1}function fe(l,e=0){let t=e,n="";for(let r of l)if(r==="	"){let i=4-t%4;n+=" ".repeat(i),t+=i}else n+=r,t++;return n}function me(l,e,t,n,r){let i=e.href,s=e.title||null,a=l[1].replace(r.other.outputLinkReplace,"$1");n.state.inLink=!0;let o={type:l[0].charAt(0)==="!"?"image":"link",raw:t,href:i,title:s,text:a,tokens:n.inlineTokens(a)};return n.state.inLink=!1,o}function ut(l,e,t){let n=l.match(t.other.indentCodeCompensation);if(n===null)return e;let r=n[1];return e.split(`
+`).map(i=>{let s=i.match(t.other.beginningSpace);if(s===null)return i;let[a]=s;return a.length>=r.length?i.slice(r.length):i}).join(`
+`)}var w=class{options;rules;lexer;constructor(e){this.options=e||R}space(e){let t=this.rules.block.newline.exec(e);if(t&&t[0].length>0)return{type:"space",raw:t[0]}}code(e){let t=this.rules.block.code.exec(e);if(t){let n=t[0].replace(this.rules.other.codeRemoveIndent,"");return{type:"code",raw:t[0],codeBlockStyle:"indented",text:this.options.pedantic?n:I(n,`
+`)}}}fences(e){let t=this.rules.block.fences.exec(e);if(t){let n=t[0],r=ut(n,t[3]||"",this.rules);return{type:"code",raw:n,lang:t[2]?t[2].trim().replace(this.rules.inline.anyPunctuation,"$1"):t[2],text:r}}}heading(e){let t=this.rules.block.heading.exec(e);if(t){let n=t[2].trim();if(this.rules.other.endingHash.test(n)){let r=I(n,"#");(this.options.pedantic||!r||this.rules.other.endingSpaceChar.test(r))&&(n=r.trim())}return{type:"heading",raw:t[0],depth:t[1].length,text:n,tokens:this.lexer.inline(n)}}}hr(e){let t=this.rules.block.hr.exec(e);if(t)return{type:"hr",raw:I(t[0],`
+`)}}blockquote(e){let t=this.rules.block.blockquote.exec(e);if(t){let n=I(t[0],`
+`).split(`
+`),r="",i="",s=[];for(;n.length>0;){let a=!1,o=[],u;for(u=0;u<n.length;u++)if(this.rules.other.blockquoteStart.test(n[u]))o.push(n[u]),a=!0;else if(!a)o.push(n[u]);else break;n=n.slice(u);let p=o.join(`
+`),c=p.replace(this.rules.other.blockquoteSetextReplace,`
+    $1`).replace(this.rules.other.blockquoteSetextReplace2,"");r=r?`${r}
+${p}`:p,i=i?`${i}
+${c}`:c;let d=this.lexer.state.top;if(this.lexer.state.top=!0,this.lexer.blockTokens(c,s,!0),this.lexer.state.top=d,n.length===0)break;let h=s.at(-1);if(h?.type==="code")break;if(h?.type==="blockquote"){let T=h,f=T.raw+`
+`+n.join(`
+`),$=this.blockquote(f);s[s.length-1]=$,r=r.substring(0,r.length-T.raw.length)+$.raw,i=i.substring(0,i.length-T.text.length)+$.text;break}else if(h?.type==="list"){let T=h,f=T.raw+`
+`+n.join(`
+`),$=this.list(f);s[s.length-1]=$,r=r.substring(0,r.length-h.raw.length)+$.raw,i=i.substring(0,i.length-T.raw.length)+$.raw,n=f.substring(s.at(-1).raw.length).split(`
+`);continue}}return{type:"blockquote",raw:r,tokens:s,text:i}}}list(e){let t=this.rules.block.list.exec(e);if(t){let n=t[1].trim(),r=n.length>1,i={type:"list",raw:"",ordered:r,start:r?+n.slice(0,-1):"",loose:!1,items:[]};n=r?`\\d{1,9}\\${n.slice(-1)}`:`\\${n}`,this.options.pedantic&&(n=r?n:"[*+-]");let s=this.rules.other.listItemRegex(n),a=!1;for(;e;){let u=!1,p="",c="";if(!(t=s.exec(e))||this.rules.block.hr.test(e))break;p=t[0],e=e.substring(p.length);let d=fe(t[2].split(`
+`,1)[0],t[1].length),h=e.split(`
+`,1)[0],T=!d.trim(),f=0;if(this.options.pedantic?(f=2,c=d.trimStart()):T?f=t[1].length+1:(f=d.search(this.rules.other.nonSpaceChar),f=f>4?1:f,c=d.slice(f),f+=t[1].length),T&&this.rules.other.blankLine.test(h)&&(p+=h+`
+`,e=e.substring(h.length+1),u=!0),!u){let $=this.rules.other.nextBulletRegex(f),ee=this.rules.other.hrRegex(f),te=this.rules.other.fencesBeginRegex(f),ne=this.rules.other.headingBeginRegex(f),xe=this.rules.other.htmlBeginRegex(f),be=this.rules.other.blockquoteBeginRegex(f);for(;e;){let Z=e.split(`
+`,1)[0],C;if(h=Z,this.options.pedantic?(h=h.replace(this.rules.other.listReplaceNesting,"  "),C=h):C=h.replace(this.rules.other.tabCharGlobal,"    "),te.test(h)||ne.test(h)||xe.test(h)||be.test(h)||$.test(h)||ee.test(h))break;if(C.search(this.rules.other.nonSpaceChar)>=f||!h.trim())c+=`
+`+C.slice(f);else{if(T||d.replace(this.rules.other.tabCharGlobal,"    ").search(this.rules.other.nonSpaceChar)>=4||te.test(d)||ne.test(d)||ee.test(d))break;c+=`
+`+h}T=!h.trim(),p+=Z+`
+`,e=e.substring(Z.length+1),d=C.slice(f)}}i.loose||(a?i.loose=!0:this.rules.other.doubleBlankLine.test(p)&&(a=!0)),i.items.push({type:"list_item",raw:p,task:!!this.options.gfm&&this.rules.other.listIsTask.test(c),loose:!1,text:c,tokens:[]}),i.raw+=p}let o=i.items.at(-1);if(o)o.raw=o.raw.trimEnd(),o.text=o.text.trimEnd();else return;i.raw=i.raw.trimEnd();for(let u of i.items){if(this.lexer.state.top=!1,u.tokens=this.lexer.blockTokens(u.text,[]),u.task){if(u.text=u.text.replace(this.rules.other.listReplaceTask,""),u.tokens[0]?.type==="text"||u.tokens[0]?.type==="paragraph"){u.tokens[0].raw=u.tokens[0].raw.replace(this.rules.other.listReplaceTask,""),u.tokens[0].text=u.tokens[0].text.replace(this.rules.other.listReplaceTask,"");for(let c=this.lexer.inlineQueue.length-1;c>=0;c--)if(this.rules.other.listIsTask.test(this.lexer.inlineQueue[c].src)){this.lexer.inlineQueue[c].src=this.lexer.inlineQueue[c].src.replace(this.rules.other.listReplaceTask,"");break}}let p=this.rules.other.listTaskCheckbox.exec(u.raw);if(p){let c={type:"checkbox",raw:p[0]+" ",checked:p[0]!=="[ ]"};u.checked=c.checked,i.loose?u.tokens[0]&&["paragraph","text"].includes(u.tokens[0].type)&&"tokens"in u.tokens[0]&&u.tokens[0].tokens?(u.tokens[0].raw=c.raw+u.tokens[0].raw,u.tokens[0].text=c.raw+u.tokens[0].text,u.tokens[0].tokens.unshift(c)):u.tokens.unshift({type:"paragraph",raw:c.raw,text:c.raw,tokens:[c]}):u.tokens.unshift(c)}}if(!i.loose){let p=u.tokens.filter(d=>d.type==="space"),c=p.length>0&&p.some(d=>this.rules.other.anyLine.test(d.raw));i.loose=c}}if(i.loose)for(let u of i.items){u.loose=!0;for(let p of u.tokens)p.type==="text"&&(p.type="paragraph")}return i}}html(e){let t=this.rules.block.html.exec(e);if(t)return{type:"html",block:!0,raw:t[0],pre:t[1]==="pre"||t[1]==="script"||t[1]==="style",text:t[0]}}def(e){let t=this.rules.block.def.exec(e);if(t){let n=t[1].toLowerCase().replace(this.rules.other.multipleSpaceGlobal," "),r=t[2]?t[2].replace(this.rules.other.hrefBrackets,"$1").replace(this.rules.inline.anyPunctuation,"$1"):"",i=t[3]?t[3].substring(1,t[3].length-1).replace(this.rules.inline.anyPunctuation,"$1"):t[3];return{type:"def",tag:n,raw:t[0],href:r,title:i}}}table(e){let t=this.rules.block.table.exec(e);if(!t||!this.rules.other.tableDelimiter.test(t[2]))return;let n=Y(t[1]),r=t[2].replace(this.rules.other.tableAlignChars,"").split("|"),i=t[3]?.trim()?t[3].replace(this.rules.other.tableRowBlankLine,"").split(`
+`):[],s={type:"table",raw:t[0],header:[],align:[],rows:[]};if(n.length===r.length){for(let a of r)this.rules.other.tableAlignRight.test(a)?s.align.push("right"):this.rules.other.tableAlignCenter.test(a)?s.align.push("center"):this.rules.other.tableAlignLeft.test(a)?s.align.push("left"):s.align.push(null);for(let a=0;a<n.length;a++)s.header.push({text:n[a],tokens:this.lexer.inline(n[a]),header:!0,align:s.align[a]});for(let a of i)s.rows.push(Y(a,s.header.length).map((o,u)=>({text:o,tokens:this.lexer.inline(o),header:!1,align:s.align[u]})));return s}}lheading(e){let t=this.rules.block.lheading.exec(e);if(t){let n=t[1].trim();return{type:"heading",raw:t[0],depth:t[2].charAt(0)==="="?1:2,text:n,tokens:this.lexer.inline(n)}}}paragraph(e){let t=this.rules.block.paragraph.exec(e);if(t){let n=t[1].charAt(t[1].length-1)===`
+`?t[1].slice(0,-1):t[1];return{type:"paragraph",raw:t[0],text:n,tokens:this.lexer.inline(n)}}}text(e){let t=this.rules.block.text.exec(e);if(t)return{type:"text",raw:t[0],text:t[0],tokens:this.lexer.inline(t[0])}}escape(e){let t=this.rules.inline.escape.exec(e);if(t)return{type:"escape",raw:t[0],text:t[1]}}tag(e){let t=this.rules.inline.tag.exec(e);if(t)return!this.lexer.state.inLink&&this.rules.other.startATag.test(t[0])?this.lexer.state.inLink=!0:this.lexer.state.inLink&&this.rules.other.endATag.test(t[0])&&(this.lexer.state.inLink=!1),!this.lexer.state.inRawBlock&&this.rules.other.startPreScriptTag.test(t[0])?this.lexer.state.inRawBlock=!0:this.lexer.state.inRawBlock&&this.rules.other.endPreScriptTag.test(t[0])&&(this.lexer.state.inRawBlock=!1),{type:"html",raw:t[0],inLink:this.lexer.state.inLink,inRawBlock:this.lexer.state.inRawBlock,block:!1,text:t[0]}}link(e){let t=this.rules.inline.link.exec(e);if(t){let n=t[2].trim();if(!this.options.pedantic&&this.rules.other.startAngleBracket.test(n)){if(!this.rules.other.endAngleBracket.test(n))return;let s=I(n.slice(0,-1),"\\");if((n.length-s.length)%2===0)return}else{let s=ge(t[2],"()");if(s===-2)return;if(s>-1){let o=(t[0].indexOf("!")===0?5:4)+t[1].length+s;t[2]=t[2].substring(0,s),t[0]=t[0].substring(0,o).trim(),t[3]=""}}let r=t[2],i="";if(this.options.pedantic){let s=this.rules.other.pedanticHrefTitle.exec(r);s&&(r=s[1],i=s[3])}else i=t[3]?t[3].slice(1,-1):"";return r=r.trim(),this.rules.other.startAngleBracket.test(r)&&(this.options.pedantic&&!this.rules.other.endAngleBracket.test(n)?r=r.slice(1):r=r.slice(1,-1)),me(t,{href:r&&r.replace(this.rules.inline.anyPunctuation,"$1"),title:i&&i.replace(this.rules.inline.anyPunctuation,"$1")},t[0],this.lexer,this.rules)}}reflink(e,t){let n;if((n=this.rules.inline.reflink.exec(e))||(n=this.rules.inline.nolink.exec(e))){let r=(n[2]||n[1]).replace(this.rules.other.multipleSpaceGlobal," "),i=t[r.toLowerCase()];if(!i){let s=n[0].charAt(0);return{type:"text",raw:s,text:s}}return me(n,i,n[0],this.lexer,this.rules)}}emStrong(e,t,n=""){let r=this.rules.inline.emStrongLDelim.exec(e);if(!r||!r[1]&&!r[2]&&!r[3]&&!r[4]||r[4]&&n.match(this.rules.other.unicodeAlphaNumeric))return;if(!(r[1]||r[3]||"")||!n||this.rules.inline.punctuation.exec(n)){let s=[...r[0]].length-1,a,o,u=s,p=0,c=r[0][0]==="*"?this.rules.inline.emStrongRDelimAst:this.rules.inline.emStrongRDelimUnd;for(c.lastIndex=0,t=t.slice(-1*e.length+s);(r=c.exec(t))!=null;){if(a=r[1]||r[2]||r[3]||r[4]||r[5]||r[6],!a)continue;if(o=[...a].length,r[3]||r[4]){u+=o;continue}else if((r[5]||r[6])&&s%3&&!((s+o)%3)){p+=o;continue}if(u-=o,u>0)continue;o=Math.min(o,o+u+p);let d=[...r[0]][0].length,h=e.slice(0,s+r.index+d+o);if(Math.min(s,o)%2){let f=h.slice(1,-1);return{type:"em",raw:h,text:f,tokens:this.lexer.inlineTokens(f)}}let T=h.slice(2,-2);return{type:"strong",raw:h,text:T,tokens:this.lexer.inlineTokens(T)}}}}codespan(e){let t=this.rules.inline.code.exec(e);if(t){let n=t[2].replace(this.rules.other.newLineCharGlobal," "),r=this.rules.other.nonSpaceChar.test(n),i=this.rules.other.startingSpaceChar.test(n)&&this.rules.other.endingSpaceChar.test(n);return r&&i&&(n=n.substring(1,n.length-1)),{type:"codespan",raw:t[0],text:n}}}br(e){let t=this.rules.inline.br.exec(e);if(t)return{type:"br",raw:t[0]}}del(e,t,n=""){let r=this.rules.inline.delLDelim.exec(e);if(!r)return;if(!(r[1]||"")||!n||this.rules.inline.punctuation.exec(n)){let s=[...r[0]].length-1,a,o,u=s,p=this.rules.inline.delRDelim;for(p.lastIndex=0,t=t.slice(-1*e.length+s);(r=p.exec(t))!=null;){if(a=r[1]||r[2]||r[3]||r[4]||r[5]||r[6],!a||(o=[...a].length,o!==s))continue;if(r[3]||r[4]){u+=o;continue}if(u-=o,u>0)continue;o=Math.min(o,o+u);let c=[...r[0]][0].length,d=e.slice(0,s+r.index+c+o),h=d.slice(s,-s);return{type:"del",raw:d,text:h,tokens:this.lexer.inlineTokens(h)}}}}autolink(e){let t=this.rules.inline.autolink.exec(e);if(t){let n,r;return t[2]==="@"?(n=t[1],r="mailto:"+n):(n=t[1],r=n),{type:"link",raw:t[0],text:n,href:r,tokens:[{type:"text",raw:n,text:n}]}}}url(e){let t;if(t=this.rules.inline.url.exec(e)){let n,r;if(t[2]==="@")n=t[0],r="mailto:"+n;else{let i;do i=t[0],t[0]=this.rules.inline._backpedal.exec(t[0])?.[0]??"";while(i!==t[0]);n=t[0],t[1]==="www."?r="http://"+t[0]:r=t[0]}return{type:"link",raw:t[0],text:n,href:r,tokens:[{type:"text",raw:n,text:n}]}}}inlineText(e){let t=this.rules.inline.text.exec(e);if(t){let n=this.lexer.state.inRawBlock;return{type:"text",raw:t[0],text:t[0],escaped:n}}}};var x=class l{tokens;options;state;inlineQueue;tokenizer;constructor(e){this.tokens=[],this.tokens.links=Object.create(null),this.options=e||R,this.options.tokenizer=this.options.tokenizer||new w,this.tokenizer=this.options.tokenizer,this.tokenizer.options=this.options,this.tokenizer.lexer=this,this.inlineQueue=[],this.state={inLink:!1,inRawBlock:!1,top:!0};let t={other:m,block:D.normal,inline:E.normal};this.options.pedantic?(t.block=D.pedantic,t.inline=E.pedantic):this.options.gfm&&(t.block=D.gfm,this.options.breaks?t.inline=E.breaks:t.inline=E.gfm),this.tokenizer.rules=t}static get rules(){return{block:D,inline:E}}static lex(e,t){return new l(t).lex(e)}static lexInline(e,t){return new l(t).inlineTokens(e)}lex(e){e=e.replace(m.carriageReturn,`
+`),this.blockTokens(e,this.tokens);for(let t=0;t<this.inlineQueue.length;t++){let n=this.inlineQueue[t];this.inlineTokens(n.src,n.tokens)}return this.inlineQueue=[],this.tokens}blockTokens(e,t=[],n=!1){for(this.tokenizer.lexer=this,this.options.pedantic&&(e=e.replace(m.tabCharGlobal,"    ").replace(m.spaceLine,""));e;){let r;if(this.options.extensions?.block?.some(s=>(r=s.call({lexer:this},e,t))?(e=e.substring(r.raw.length),t.push(r),!0):!1))continue;if(r=this.tokenizer.space(e)){e=e.substring(r.raw.length);let s=t.at(-1);r.raw.length===1&&s!==void 0?s.raw+=`
+`:t.push(r);continue}if(r=this.tokenizer.code(e)){e=e.substring(r.raw.length);let s=t.at(-1);s?.type==="paragraph"||s?.type==="text"?(s.raw+=(s.raw.endsWith(`
+`)?"":`
+`)+r.raw,s.text+=`
+`+r.text,this.inlineQueue.at(-1).src=s.text):t.push(r);continue}if(r=this.tokenizer.fences(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.heading(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.hr(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.blockquote(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.list(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.html(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.def(e)){e=e.substring(r.raw.length);let s=t.at(-1);s?.type==="paragraph"||s?.type==="text"?(s.raw+=(s.raw.endsWith(`
+`)?"":`
+`)+r.raw,s.text+=`
+`+r.raw,this.inlineQueue.at(-1).src=s.text):this.tokens.links[r.tag]||(this.tokens.links[r.tag]={href:r.href,title:r.title},t.push(r));continue}if(r=this.tokenizer.table(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.lheading(e)){e=e.substring(r.raw.length),t.push(r);continue}let i=e;if(this.options.extensions?.startBlock){let s=1/0,a=e.slice(1),o;this.options.extensions.startBlock.forEach(u=>{o=u.call({lexer:this},a),typeof o=="number"&&o>=0&&(s=Math.min(s,o))}),s<1/0&&s>=0&&(i=e.substring(0,s+1))}if(this.state.top&&(r=this.tokenizer.paragraph(i))){let s=t.at(-1);n&&s?.type==="paragraph"?(s.raw+=(s.raw.endsWith(`
+`)?"":`
+`)+r.raw,s.text+=`
+`+r.text,this.inlineQueue.pop(),this.inlineQueue.at(-1).src=s.text):t.push(r),n=i.length!==e.length,e=e.substring(r.raw.length);continue}if(r=this.tokenizer.text(e)){e=e.substring(r.raw.length);let s=t.at(-1);s?.type==="text"?(s.raw+=(s.raw.endsWith(`
+`)?"":`
+`)+r.raw,s.text+=`
+`+r.text,this.inlineQueue.pop(),this.inlineQueue.at(-1).src=s.text):t.push(r);continue}if(e){let s="Infinite loop on byte: "+e.charCodeAt(0);if(this.options.silent){console.error(s);break}else throw new Error(s)}}return this.state.top=!0,t}inline(e,t=[]){return this.inlineQueue.push({src:e,tokens:t}),t}inlineTokens(e,t=[]){this.tokenizer.lexer=this;let n=e,r=null;if(this.tokens.links){let o=Object.keys(this.tokens.links);if(o.length>0)for(;(r=this.tokenizer.rules.inline.reflinkSearch.exec(n))!=null;)o.includes(r[0].slice(r[0].lastIndexOf("[")+1,-1))&&(n=n.slice(0,r.index)+"["+"a".repeat(r[0].length-2)+"]"+n.slice(this.tokenizer.rules.inline.reflinkSearch.lastIndex))}for(;(r=this.tokenizer.rules.inline.anyPunctuation.exec(n))!=null;)n=n.slice(0,r.index)+"++"+n.slice(this.tokenizer.rules.inline.anyPunctuation.lastIndex);let i;for(;(r=this.tokenizer.rules.inline.blockSkip.exec(n))!=null;)i=r[2]?r[2].length:0,n=n.slice(0,r.index+i)+"["+"a".repeat(r[0].length-i-2)+"]"+n.slice(this.tokenizer.rules.inline.blockSkip.lastIndex);n=this.options.hooks?.emStrongMask?.call({lexer:this},n)??n;let s=!1,a="";for(;e;){s||(a=""),s=!1;let o;if(this.options.extensions?.inline?.some(p=>(o=p.call({lexer:this},e,t))?(e=e.substring(o.raw.length),t.push(o),!0):!1))continue;if(o=this.tokenizer.escape(e)){e=e.substring(o.raw.length),t.push(o);continue}if(o=this.tokenizer.tag(e)){e=e.substring(o.raw.length),t.push(o);continue}if(o=this.tokenizer.link(e)){e=e.substring(o.raw.length),t.push(o);continue}if(o=this.tokenizer.reflink(e,this.tokens.links)){e=e.substring(o.raw.length);let p=t.at(-1);o.type==="text"&&p?.type==="text"?(p.raw+=o.raw,p.text+=o.text):t.push(o);continue}if(o=this.tokenizer.emStrong(e,n,a)){e=e.substring(o.raw.length),t.push(o);continue}if(o=this.tokenizer.codespan(e)){e=e.substring(o.raw.length),t.push(o);continue}if(o=this.tokenizer.br(e)){e=e.substring(o.raw.length),t.push(o);continue}if(o=this.tokenizer.del(e,n,a)){e=e.substring(o.raw.length),t.push(o);continue}if(o=this.tokenizer.autolink(e)){e=e.substring(o.raw.length),t.push(o);continue}if(!this.state.inLink&&(o=this.tokenizer.url(e))){e=e.substring(o.raw.length),t.push(o);continue}let u=e;if(this.options.extensions?.startInline){let p=1/0,c=e.slice(1),d;this.options.extensions.startInline.forEach(h=>{d=h.call({lexer:this},c),typeof d=="number"&&d>=0&&(p=Math.min(p,d))}),p<1/0&&p>=0&&(u=e.substring(0,p+1))}if(o=this.tokenizer.inlineText(u)){e=e.substring(o.raw.length),o.raw.slice(-1)!=="_"&&(a=o.raw.slice(-1)),s=!0;let p=t.at(-1);p?.type==="text"?(p.raw+=o.raw,p.text+=o.text):t.push(o);continue}if(e){let p="Infinite loop on byte: "+e.charCodeAt(0);if(this.options.silent){console.error(p);break}else throw new Error(p)}}return t}};var y=class{options;parser;constructor(e){this.options=e||R}space(e){return""}code({text:e,lang:t,escaped:n}){let r=(t||"").match(m.notSpaceStart)?.[0],i=e.replace(m.endingNewline,"")+`
+`;return r?'<pre><code class="language-'+O(r)+'">'+(n?i:O(i,!0))+`</code></pre>
+`:"<pre><code>"+(n?i:O(i,!0))+`</code></pre>
+`}blockquote({tokens:e}){return`<blockquote>
+${this.parser.parse(e)}</blockquote>
+`}html({text:e}){return e}def(e){return""}heading({tokens:e,depth:t}){return`<h${t}>${this.parser.parseInline(e)}</h${t}>
+`}hr(e){return`<hr>
+`}list(e){let t=e.ordered,n=e.start,r="";for(let a=0;a<e.items.length;a++){let o=e.items[a];r+=this.listitem(o)}let i=t?"ol":"ul",s=t&&n!==1?' start="'+n+'"':"";return"<"+i+s+`>
+`+r+"</"+i+`>
+`}listitem(e){return`<li>${this.parser.parse(e.tokens)}</li>
+`}checkbox({checked:e}){return"<input "+(e?'checked="" ':"")+'disabled="" type="checkbox"> '}paragraph({tokens:e}){return`<p>${this.parser.parseInline(e)}</p>
+`}table(e){let t="",n="";for(let i=0;i<e.header.length;i++)n+=this.tablecell(e.header[i]);t+=this.tablerow({text:n});let r="";for(let i=0;i<e.rows.length;i++){let s=e.rows[i];n="";for(let a=0;a<s.length;a++)n+=this.tablecell(s[a]);r+=this.tablerow({text:n})}return r&&(r=`<tbody>${r}</tbody>`),`<table>
+<thead>
+`+t+`</thead>
+`+r+`</table>
+`}tablerow({text:e}){return`<tr>
+${e}</tr>
+`}tablecell(e){let t=this.parser.parseInline(e.tokens),n=e.header?"th":"td";return(e.align?`<${n} align="${e.align}">`:`<${n}>`)+t+`</${n}>
+`}strong({tokens:e}){return`<strong>${this.parser.parseInline(e)}</strong>`}em({tokens:e}){return`<em>${this.parser.parseInline(e)}</em>`}codespan({text:e}){return`<code>${O(e,!0)}</code>`}br(e){return"<br>"}del({tokens:e}){return`<del>${this.parser.parseInline(e)}</del>`}link({href:e,title:t,tokens:n}){let r=this.parser.parseInline(n),i=V(e);if(i===null)return r;e=i;let s='<a href="'+e+'"';return t&&(s+=' title="'+O(t)+'"'),s+=">"+r+"</a>",s}image({href:e,title:t,text:n,tokens:r}){r&&(n=this.parser.parseInline(r,this.parser.textRenderer));let i=V(e);if(i===null)return O(n);e=i;let s=`<img src="${e}" alt="${O(n)}"`;return t&&(s+=` title="${O(t)}"`),s+=">",s}text(e){return"tokens"in e&&e.tokens?this.parser.parseInline(e.tokens):"escaped"in e&&e.escaped?e.text:O(e.text)}};var S=class{strong({text:e}){return e}em({text:e}){return e}codespan({text:e}){return e}del({text:e}){return e}html({text:e}){return e}text({text:e}){return e}link({text:e}){return""+e}image({text:e}){return""+e}br(){return""}checkbox({raw:e}){return e}};var b=class l{options;renderer;textRenderer;constructor(e){this.options=e||R,this.options.renderer=this.options.renderer||new y,this.renderer=this.options.renderer,this.renderer.options=this.options,this.renderer.parser=this,this.textRenderer=new S}static parse(e,t){return new l(t).parse(e)}static parseInline(e,t){return new l(t).parseInline(e)}parse(e){this.renderer.parser=this;let t="";for(let n=0;n<e.length;n++){let r=e[n];if(this.options.extensions?.renderers?.[r.type]){let s=r,a=this.options.extensions.renderers[s.type].call({parser:this},s);if(a!==!1||!["space","hr","heading","code","table","blockquote","list","html","def","paragraph","text"].includes(s.type)){t+=a||"";continue}}let i=r;switch(i.type){case"space":{t+=this.renderer.space(i);break}case"hr":{t+=this.renderer.hr(i);break}case"heading":{t+=this.renderer.heading(i);break}case"code":{t+=this.renderer.code(i);break}case"table":{t+=this.renderer.table(i);break}case"blockquote":{t+=this.renderer.blockquote(i);break}case"list":{t+=this.renderer.list(i);break}case"checkbox":{t+=this.renderer.checkbox(i);break}case"html":{t+=this.renderer.html(i);break}case"def":{t+=this.renderer.def(i);break}case"paragraph":{t+=this.renderer.paragraph(i);break}case"text":{t+=this.renderer.text(i);break}default:{let s='Token with "'+i.type+'" type was not found.';if(this.options.silent)return console.error(s),"";throw new Error(s)}}}return t}parseInline(e,t=this.renderer){this.renderer.parser=this;let n="";for(let r=0;r<e.length;r++){let i=e[r];if(this.options.extensions?.renderers?.[i.type]){let a=this.options.extensions.renderers[i.type].call({parser:this},i);if(a!==!1||!["escape","html","link","image","strong","em","codespan","br","del","text"].includes(i.type)){n+=a||"";continue}}let s=i;switch(s.type){case"escape":{n+=t.text(s);break}case"html":{n+=t.html(s);break}case"link":{n+=t.link(s);break}case"image":{n+=t.image(s);break}case"checkbox":{n+=t.checkbox(s);break}case"strong":{n+=t.strong(s);break}case"em":{n+=t.em(s);break}case"codespan":{n+=t.codespan(s);break}case"br":{n+=t.br(s);break}case"del":{n+=t.del(s);break}case"text":{n+=t.text(s);break}default:{let a='Token with "'+s.type+'" type was not found.';if(this.options.silent)return console.error(a),"";throw new Error(a)}}}return n}};var P=class{options;block;constructor(e){this.options=e||R}static passThroughHooks=new Set(["preprocess","postprocess","processAllTokens","emStrongMask"]);static passThroughHooksRespectAsync=new Set(["preprocess","postprocess","processAllTokens"]);preprocess(e){return e}postprocess(e){return e}processAllTokens(e){return e}emStrongMask(e){return e}provideLexer(){return this.block?x.lex:x.lexInline}provideParser(){return this.block?b.parse:b.parseInline}};var A=class{defaults=_();options=this.setOptions;parse=this.parseMarkdown(!0);parseInline=this.parseMarkdown(!1);Parser=b;Renderer=y;TextRenderer=S;Lexer=x;Tokenizer=w;Hooks=P;constructor(...e){this.use(...e)}walkTokens(e,t){let n=[];for(let r of e)switch(n=n.concat(t.call(this,r)),r.type){case"table":{let i=r;for(let s of i.header)n=n.concat(this.walkTokens(s.tokens,t));for(let s of i.rows)for(let a of s)n=n.concat(this.walkTokens(a.tokens,t));break}case"list":{let i=r;n=n.concat(this.walkTokens(i.items,t));break}default:{let i=r;this.defaults.extensions?.childTokens?.[i.type]?this.defaults.extensions.childTokens[i.type].forEach(s=>{let a=i[s].flat(1/0);n=n.concat(this.walkTokens(a,t))}):i.tokens&&(n=n.concat(this.walkTokens(i.tokens,t)))}}return n}use(...e){let t=this.defaults.extensions||{renderers:{},childTokens:{}};return e.forEach(n=>{let r={...n};if(r.async=this.defaults.async||r.async||!1,n.extensions&&(n.extensions.forEach(i=>{if(!i.name)throw new Error("extension name required");if("renderer"in i){let s=t.renderers[i.name];s?t.renderers[i.name]=function(...a){let o=i.renderer.apply(this,a);return o===!1&&(o=s.apply(this,a)),o}:t.renderers[i.name]=i.renderer}if("tokenizer"in i){if(!i.level||i.level!=="block"&&i.level!=="inline")throw new Error("extension level must be 'block' or 'inline'");let s=t[i.level];s?s.unshift(i.tokenizer):t[i.level]=[i.tokenizer],i.start&&(i.level==="block"?t.startBlock?t.startBlock.push(i.start):t.startBlock=[i.start]:i.level==="inline"&&(t.startInline?t.startInline.push(i.start):t.startInline=[i.start]))}"childTokens"in i&&i.childTokens&&(t.childTokens[i.name]=i.childTokens)}),r.extensions=t),n.renderer){let i=this.defaults.renderer||new y(this.defaults);for(let s in n.renderer){if(!(s in i))throw new Error(`renderer '${s}' does not exist`);if(["options","parser"].includes(s))continue;let a=s,o=n.renderer[a],u=i[a];i[a]=(...p)=>{let c=o.apply(i,p);return c===!1&&(c=u.apply(i,p)),c||""}}r.renderer=i}if(n.tokenizer){let i=this.defaults.tokenizer||new w(this.defaults);for(let s in n.tokenizer){if(!(s in i))throw new Error(`tokenizer '${s}' does not exist`);if(["options","rules","lexer"].includes(s))continue;let a=s,o=n.tokenizer[a],u=i[a];i[a]=(...p)=>{let c=o.apply(i,p);return c===!1&&(c=u.apply(i,p)),c}}r.tokenizer=i}if(n.hooks){let i=this.defaults.hooks||new P;for(let s in n.hooks){if(!(s in i))throw new Error(`hook '${s}' does not exist`);if(["options","block"].includes(s))continue;let a=s,o=n.hooks[a],u=i[a];P.passThroughHooks.has(s)?i[a]=p=>{if(this.defaults.async&&P.passThroughHooksRespectAsync.has(s))return(async()=>{let d=await o.call(i,p);return u.call(i,d)})();let c=o.call(i,p);return u.call(i,c)}:i[a]=(...p)=>{if(this.defaults.async)return(async()=>{let d=await o.apply(i,p);return d===!1&&(d=await u.apply(i,p)),d})();let c=o.apply(i,p);return c===!1&&(c=u.apply(i,p)),c}}r.hooks=i}if(n.walkTokens){let i=this.defaults.walkTokens,s=n.walkTokens;r.walkTokens=function(a){let o=[];return o.push(s.call(this,a)),i&&(o=o.concat(i.call(this,a))),o}}this.defaults={...this.defaults,...r}}),this}setOptions(e){return this.defaults={...this.defaults,...e},this}lexer(e,t){return x.lex(e,t??this.defaults)}parser(e,t){return b.parse(e,t??this.defaults)}parseMarkdown(e){return(n,r)=>{let i={...r},s={...this.defaults,...i},a=this.onError(!!s.silent,!!s.async);if(this.defaults.async===!0&&i.async===!1)return a(new Error("marked(): The async option was set to true by an extension. Remove async: false from the parse options object to return a Promise."));if(typeof n>"u"||n===null)return a(new Error("marked(): input parameter is undefined or null"));if(typeof n!="string")return a(new Error("marked(): input parameter is of type "+Object.prototype.toString.call(n)+", string expected"));if(s.hooks&&(s.hooks.options=s,s.hooks.block=e),s.async)return(async()=>{let o=s.hooks?await s.hooks.preprocess(n):n,p=await(s.hooks?await s.hooks.provideLexer():e?x.lex:x.lexInline)(o,s),c=s.hooks?await s.hooks.processAllTokens(p):p;s.walkTokens&&await Promise.all(this.walkTokens(c,s.walkTokens));let h=await(s.hooks?await s.hooks.provideParser():e?b.parse:b.parseInline)(c,s);return s.hooks?await s.hooks.postprocess(h):h})().catch(a);try{s.hooks&&(n=s.hooks.preprocess(n));let u=(s.hooks?s.hooks.provideLexer():e?x.lex:x.lexInline)(n,s);s.hooks&&(u=s.hooks.processAllTokens(u)),s.walkTokens&&this.walkTokens(u,s.walkTokens);let c=(s.hooks?s.hooks.provideParser():e?b.parse:b.parseInline)(u,s);return s.hooks&&(c=s.hooks.postprocess(c)),c}catch(o){return a(o)}}}onError(e,t){return n=>{if(n.message+=`
+Please report this to https://github.com/markedjs/marked.`,e){let r="<p>An error occurred:</p><pre>"+O(n.message+"",!0)+"</pre>";return t?Promise.resolve(r):r}if(t)return Promise.reject(n);throw n}}};var M=new A;function g(l,e){return M.parse(l,e)}g.options=g.setOptions=function(l){return M.setOptions(l),g.defaults=M.defaults,N(g.defaults),g};g.getDefaults=_;g.defaults=R;g.use=function(...l){return M.use(...l),g.defaults=M.defaults,N(g.defaults),g};g.walkTokens=function(l,e){return M.walkTokens(l,e)};g.parseInline=M.parseInline;g.Parser=b;g.parser=b.parse;g.Renderer=y;g.TextRenderer=S;g.Lexer=x;g.lexer=x.lex;g.Tokenizer=w;g.Hooks=P;g.parse=g;var pt=g.options,ct=g.setOptions,ht=g.use,kt=g.walkTokens,dt=g.parseInline,gt=g,ft=b.parse,mt=x.lex;
+
+if(__exports != exports)module.exports = exports;return module.exports}));
+
+
+;(() => {
+const { Marked } = window.marked
+
+const icons = {
+  brand: '<rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/><path d="M6.5 10v5a2 2 0 0 0 2 2H14m-1-10h7m-3.5-3.5v7"/>',
+  board: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18m-12 0v11"/>',
+  edit: '<path d="m13.5 6.5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  check: '<path d="m4 12 4 4L20 6"/>',
+  undo: '<path d="M4 10h10a5 5 0 0 1 0 10M9 5l-5 5 5 5"/>',
+  redo: '<path d="M20 10H10a5 5 0 0 0 0 10m5-15 5 5-5 5"/>',
+  fit: '<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
+  mouse: '<rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 7v3"/>',
+  note: '<path d="M6 3.5h8l4 4v13H6zM14 4v4h4M9 12h6m-6 4h6"/>',
+  link: '<path d="M10 13a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.6 1.6m2.3 4.6a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.6-1.6"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
+  grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',
+}
+
+const $ = id => document.getElementById(id)
+const canvas = $('canvas')
+const world = $('world')
+const noteLayer = $('notes')
+const edgeLayer = $('edges')
+const edgeHandles = $('edge-handles')
+const title = $('board-title')
+const noteElements = new Map()
+const undoStack = []
+const redoStack = []
+const storageKey = 'threadline.board.v1'
+const initial = {
+  title: 'Untitled board', example: true,
+  notes: [
+    { id: 'friction', x: 0, y: 145, tone: 'lavender', text: '## Current friction\n- Too many tool switches\n- Shortcuts interrupt writing' },
+    { id: 'workflow', x: 370, y: 145, tone: 'peach', text: '# My workflow\nWrite first. Connect ideas as they take shape.' },
+    { id: 'writing', x: 744, y: 0, tone: 'green', text: '## Writing\nUse **Markdown** for ideas, decisions, or a full specification.' },
+    { id: 'connections', x: 744, y: 250, tone: 'blue', text: '## Connections\nClick the link icon on a note, then click the destination.' },
+    { id: 'question', x: 370, y: 377, tone: 'gold', text: '## Open question\nWhat belongs together?' },
+  ],
+  edges: [['friction', 'workflow'], ['workflow', 'writing'], ['workflow', 'connections'], ['workflow', 'question']],
+}
+function newEdge(source, destination, bends = []) {
+  return { source, destination, bends, start: null, end: null }
+}
+
+let board = loadBoard()
+board.edges = board.edges.map(edge => Array.isArray(edge) ? newEdge(...edge) : edge)
+let view = { x: 0, y: 0, scale: 1 }
+let selectedNote = null
+let selectedEdge = null
+let activeBend = null
+let insertion = null
+let draft = null
+let editor = null
+let drag = null
+let gesture = new Map()
+let pinch = null
+let lastTouch = null
+let storageAvailable = true
+
+function icon(name) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`
+}
+document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon) })
+
+function escapeHtml(value) {
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+  return value.replace(/[&<>"']/g, character => entities[character])
+}
+
+function webUrl(value, image = false) {
+  try {
+    const url = new URL(value)
+    const protocols = image ? ['https:'] : ['https:', 'http:', 'mailto:']
+    return protocols.includes(url.protocol) ? escapeHtml(url.href) : null
+  } catch {
+    return null
+  }
+}
+
+const markdown = new Marked({
+  breaks: true,
+  renderer: {
+    html({ text }) { return escapeHtml(text) },
+    link({ href, tokens }) {
+      const url = webUrl(href)
+      const content = this.parser.parseInline(tokens)
+      return url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${content}</a>` : content
+    },
+    image({ href, text }) {
+      const url = webUrl(href, true)
+      return url ? `<img src="${url}" alt="${escapeHtml(text)}" loading="lazy" referrerpolicy="no-referrer">` : escapeHtml(text)
+    },
+  },
+})
+
+function loadBoard() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey))
+    if (saved && Array.isArray(saved.notes) && Array.isArray(saved.edges)) return saved
+  } catch {
+    // The canvas remains usable if storage is disabled.
+  }
+  return structuredClone(initial)
+}
+
+function saveBoard() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(board))
+    if (!storageAvailable) $('save-label').textContent = 'Saved locally'
+    storageAvailable = true
+  } catch {
+    if (storageAvailable) $('save-label').textContent = 'Local save unavailable'
+    storageAvailable = false
+  }
+}
+
+function checkpoint(previous) {
+  undoStack.push(previous)
+  if (undoStack.length > 80) undoStack.shift()
+  redoStack.length = 0
+}
+
+function commit(change) {
+  checkpoint(structuredClone(board))
+  change()
+  saveBoard()
+  refreshControls()
+}
+
+function restore(from, to) {
+  finishEdit()
+  if (!from.length) return
+  to.push(structuredClone(board))
+  board = from.pop()
+  activeBend = insertion = null
+  selectedNote = selectedEdge = draft = null
+  title.value = board.title
+  renderNotes()
+  saveBoard()
+  refreshControls()
+}
+
+function refreshControls() {
+  const notes = board.notes.length
+  const edges = board.edges.length
+  $('counts').textContent = `${notes} ${notes === 1 ? 'note' : 'notes'} · ${edges} ${edges === 1 ? 'connection' : 'connections'}`
+  $('empty').hidden = notes > 0
+  $('clear-example').hidden = !board.example
+  $('undo').disabled = !undoStack.length && !editor?.changed
+  $('redo').disabled = !redoStack.length || Boolean(editor?.changed)
+  $('connect-prompt').hidden = !draft
+  $('connect-instructions').textContent = draft?.source ? 'Click the canvas to add bends, or click a note to finish.' : 'Click the starting note.'
+  $('draw-connection').disabled = notes < 2
+  $('draw-connection').setAttribute('aria-pressed', String(Boolean(draft)))
+  $('edge-toolbar').hidden = selectedEdge === null
+  $('remove-bend').disabled = activeBend === null
+  canvas.classList.toggle('connecting', Boolean(draft))
+  for (const [id, element] of noteElements) {
+    element.classList.toggle('selected', id === selectedNote)
+    element.classList.toggle('source', id === draft?.source)
+  }
+}
+
+function noteLabel(note) {
+  return note.text.split('\n').find(line => line.trim())?.replace(/^\s*#+\s+/, '').trim().slice(0, 100) || 'Empty note'
+}
+
+function writePreview(note, body) {
+  body.innerHTML = note.text.trim() ? markdown.parse(note.text) : '<p class="placeholder">Double-click to write</p>'
+}
+
+function button(name, label, className = name) {
+  return `<button class="icon-button ${className}" aria-label="${label}" title="${label}" type="button">${icon(name)}</button>`
+}
+
+const resizeNotes = new ResizeObserver(() => renderEdges())
+function renderNotes() {
+  resizeNotes.disconnect()
+  noteLayer.replaceChildren()
+  noteElements.clear()
+  for (const note of board.notes) renderNote(note)
+  renderEdges()
+}
+
+function renderNote(note) {
+  const card = document.createElement('article')
+  card.className = 'note'
+  card.dataset.id = note.id
+  card.dataset.tone = note.tone
+  card.tabIndex = 0
+  card.setAttribute('aria-label', noteLabel(note))
+  card.innerHTML = `
+    <div class="note-bar" title="Drag to move">
+      <span class="note-type">${icon('grip')}Note</span>
+      <div class="note-actions">
+        ${button('edit', 'Edit note')}
+        ${button('trash', 'Delete note', 'remove')}
+        ${button('link', 'Draw connection from this note', 'connect')}
+        <button class="quiet done" type="button">Done</button>
+      </div>
+    </div>
+    <div class="note-text"></div>`
+  moveCard(card, note)
+  const body = card.querySelector('.note-text')
+  writePreview(note, body)
+  card.addEventListener('click', event => {
+    if (event.target.closest('button, textarea')) return
+    if (draft) {
+      event.preventDefault()
+      connectTo(note.id)
+      return
+    }
+    if (event.target.closest('a')) return
+    if (editor?.note !== note) finishEdit()
+    selectNote(note.id)
+  })
+  body.addEventListener('dblclick', event => {
+    if (!draft && !event.target.closest('a')) startEdit(note)
+  })
+  let lastTap = 0
+  body.addEventListener('pointerup', event => {
+    if (event.pointerType !== 'touch' || draft || event.target.closest('a')) return
+    if (performance.now() - lastTap < 320) {
+      startEdit(note)
+      lastTap = 0
+    } else {
+      lastTap = performance.now()
+    }
+  })
+  card.addEventListener('keydown', event => {
+    if (event.target !== card || event.key !== 'Enter') return
+    if (draft) connectTo(note.id)
+    else startEdit(note)
+  })
+  card.querySelector('.note-bar').addEventListener('pointerdown', event => {
+    if (event.target.closest('button') || draft || event.button !== 0) return
+    finishEdit()
+    selectNote(note.id)
+    beginDrag(event, note)
+  })
+  card.querySelector('.edit').addEventListener('click', () => startEdit(note))
+  card.querySelector('.done').addEventListener('click', () => { finishEdit(); card.focus() })
+  card.querySelector('.remove').addEventListener('click', () => removeNote(note.id))
+  card.querySelector('.connect').addEventListener('click', () => {
+    if (draft) connectTo(note.id)
+    else startConnection(note.id)
+  })
+  noteElements.set(note.id, card)
+  noteLayer.append(card)
+  resizeNotes.observe(card)
+}
+
+function selectNote(id) {
+  selectedNote = id
+  if (selectedEdge !== null) {
+    selectedEdge = activeBend = insertion = null
+    renderEdges()
+  }
+  refreshControls()
+}
+
+function startEdit(note) {
+  if (editor?.note === note) return
+  finishEdit()
+  cancelConnection()
+  selectNote(note.id)
+  const card = noteElements.get(note.id)
+  const body = card.querySelector('.note-text')
+  const input = document.createElement('textarea')
+  input.className = 'markdown-input'
+  input.value = note.text
+  input.placeholder = '# Note title\nWrite in Markdown…'
+  input.setAttribute('aria-label', 'Note Markdown')
+  input.spellcheck = true
+  editor = { note, input, previous: structuredClone(board), changed: false }
+  body.hidden = true
+  card.classList.add('editing')
+  card.append(input)
+  function sizeEditor() {
+    input.style.height = 'auto'
+    input.style.height = `${input.scrollHeight + 2}px`
+  }
+  input.addEventListener('input', () => {
+    note.text = input.value
+    editor.changed = note.text !== editor.previous.notes.find(item => item.id === note.id).text
+    board.example = editor.previous.example && !editor.changed
+    sizeEditor()
+    saveBoard()
+    refreshControls()
+  })
+  sizeEditor()
+  revealEditor(card)
+  input.focus({ preventScroll: true })
+  input.setSelectionRange(input.value.length, input.value.length)
+}
+
+function revealEditor(card) {
+  const bounds = canvas.getBoundingClientRect()
+  if (view.scale < .75) {
+    const cardRect = card.getBoundingClientRect()
+    zoomAt(1, cardRect.left - bounds.left + cardRect.width / 2, cardRect.top - bounds.top)
+  }
+  const rect = card.getBoundingClientRect()
+  const gutter = 12
+  if (rect.left < bounds.left + gutter) view.x += bounds.left + gutter - rect.left
+  else if (rect.right > bounds.right - gutter) view.x -= rect.right - bounds.right + gutter
+  if (rect.top < bounds.top + gutter) view.y += bounds.top + gutter - rect.top
+  else if (rect.bottom > bounds.bottom - 72) view.y -= Math.min(rect.top - bounds.top - gutter, rect.bottom - bounds.bottom + 72)
+  applyView()
+}
+
+function finishEdit() {
+  if (!editor) return
+  const { note, input, previous, changed } = editor
+  editor = null
+  if (changed) checkpoint(previous)
+  const card = noteElements.get(note.id)
+  const body = card.querySelector('.note-text')
+  input.remove()
+  card.classList.remove('editing')
+  card.setAttribute('aria-label', noteLabel(note))
+  writePreview(note, body)
+  body.hidden = false
+  saveBoard()
+  refreshControls()
+  renderEdges()
+}
+
+function startConnection(source = null) {
+  finishEdit()
+  draft = { source, bends: [], cursor: null }
+  selectNote(source)
+  renderDraft()
+}
+
+function cancelConnection() {
+  if (!draft) return
+  draft = null
+  renderDraft()
+  refreshControls()
+}
+
+function connectTo(destination) {
+  if (!draft.source) {
+    draft.source = destination
+    selectNote(destination)
+    return
+  }
+  const { source, bends } = draft
+  if (source === destination || board.edges.some(edge => edge.source === source && edge.destination === destination)) return
+  cancelConnection()
+  commit(() => {
+    board.edges.push(newEdge(source, destination, bends))
+    board.example = false
+  })
+  openEdge(board.edges.length - 1)
+}
+
+function removeNote(id) {
+  finishEdit()
+  activeBend = insertion = null
+  selectedNote = selectedEdge = draft = null
+  commit(() => {
+    board.notes = board.notes.filter(note => note.id !== id)
+    board.edges = board.edges.filter(edge => edge.source !== id && edge.destination !== id)
+    board.example = false
+  })
+  resizeNotes.unobserve(noteElements.get(id))
+  noteElements.get(id).remove()
+  noteElements.delete(id)
+  renderEdges()
+  canvas.focus({ preventScroll: true })
+}
+
+function createNote(point) {
+  finishEdit()
+  cancelConnection()
+  const id = globalThis.crypto?.randomUUID?.() ?? `note-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  const note = { id, x: point.x, y: point.y, text: '', tone: 'default' }
+  commit(() => { board.notes.push(note); board.example = false })
+  renderNote(note)
+  startEdit(note)
+}
+
+function newCenteredNote() {
+  const point = toWorld(canvas.clientWidth / 2, canvas.clientHeight / 2)
+  const offset = board.notes.some(note => Math.abs(note.x - point.x + 139) < 70 && Math.abs(note.y - point.y + 65) < 100) ? 28 : 0
+  createNote({ x: point.x - 139 + offset, y: point.y - 65 + offset })
+}
+
+function moveCard(card, note) {
+  card.style.left = `${note.x}px`
+  card.style.top = `${note.y}px`
+}
+
+function noteBox(note) {
+  const card = noteElements.get(note.id)
+  return { x: note.x, y: note.y, width: card.offsetWidth, height: card.offsetHeight }
+}
+
+const outward = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] }
+const opposite = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' }
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+
+function autoSide(box, point) {
+  const dx = point.x - box.x - box.width / 2
+  const dy = point.y - box.y - box.height / 2
+  if (Math.abs(dx) / box.width >= Math.abs(dy) / box.height || Math.abs(dx) >= box.width + 20) {
+    return dx < 0 ? 'left' : 'right'
+  }
+  return dy < 0 ? 'top' : 'bottom'
+}
+
+function anchorPoint(box, anchor, gap = 0) {
+  const [nx, ny] = outward[anchor.side]
+  const x = box.x + (nx ? (nx + 1) * box.width / 2 : anchor.offset * box.width)
+  const y = box.y + (ny ? (ny + 1) * box.height / 2 : anchor.offset * box.height)
+  return { x: x + nx * gap, y: y + ny * gap }
+}
+
+function closestAnchor(box, point) {
+  let nearest = null
+  let bestDistance = Infinity
+  for (const [side, [nx]] of Object.entries(outward)) {
+    const length = nx ? box.height : box.width
+    const along = nx ? point.y - box.y : point.x - box.x
+    const offset = clamp(along / length, 0, 1)
+    const projected = anchorPoint(box, { side, offset })
+    const distance = Math.hypot(point.x - projected.x, point.y - projected.y)
+    if (distance < bestDistance) {
+      const margin = Math.min(10 / length, .5)
+      nearest = { side, offset: clamp(offset, margin, 1 - margin) }
+      bestDistance = distance
+    }
+  }
+  return nearest
+}
+
+function center(box) {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+function spline(points, startSide, endSide) {
+  const [sx, sy] = outward[startSide]
+  const segments = points.slice(1).map((b, index) => {
+    const a = points[index]
+    const before = points[index - 1]
+    const after = points[index + 2]
+    const length = Math.hypot(b.x - a.x, b.y - a.y)
+    const reach = clamp(length * .43, 6, 115)
+    let c1 = { x: a.x + sx * reach, y: a.y + sy * reach }
+    let c2 = { x: b.x, y: b.y }
+    if (before) c1 = tangentPoint(a, before, b, length, 1)
+    if (after) c2 = tangentPoint(b, a, after, length, -1)
+    else if (endSide) {
+      const [ex, ey] = outward[endSide]
+      c2 = { x: b.x + ex * reach, y: b.y + ey * reach }
+    }
+    return { a, b, c1, c2 }
+  })
+  const commands = segments.map(({ c1, c2, b }) => `C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${b.x} ${b.y}`)
+  return { segments, path: `M ${points[0].x} ${points[0].y} ${commands.join(' ')}` }
+}
+
+function tangentPoint(point, before, after, length, direction) {
+  const dx = after.x - before.x
+  const dy = after.y - before.y
+  const reach = direction * Math.min(length / 3, Math.hypot(dx, dy) / 5, 100)
+  const magnitude = Math.hypot(dx, dy) || 1
+  return { x: point.x + dx / magnitude * reach, y: point.y + dy / magnitude * reach }
+}
+
+function edgeRoute(edge, a, b) {
+  const bends = edge.bends
+  const { x, y } = center(a)
+  const dx = center(b).x - x
+  const dy = center(b).y - y
+  const horizontal = Math.abs(dx) / (a.width + b.width) >= Math.abs(dy) / (a.height + b.height) ||
+    Math.abs(dx) >= (a.width + b.width) / 2 + 20
+  const automatic = horizontal ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'top' : 'bottom')
+  const startSide = bends.length ? autoSide(a, bends[0]) : automatic
+  const endSide = bends.length ? autoSide(b, bends.at(-1)) : opposite[startSide]
+  const startAnchor = edge.start ?? { side: startSide, offset: .5 }
+  const endAnchor = edge.end ?? { side: endSide, offset: .5 }
+  const start = anchorPoint(a, startAnchor)
+  const end = anchorPoint(b, endAnchor, 1)
+  return {
+    ...spline([start, ...bends, end], startAnchor.side, endAnchor.side),
+    start,
+    end: anchorPoint(b, endAnchor),
+  }
+}
+
+function cubicPoint({ a, b, c1, c2 }, t) {
+  const u = 1 - t
+  return {
+    x: u ** 3 * a.x + 3 * u ** 2 * t * c1.x + 3 * u * t ** 2 * c2.x + t ** 3 * b.x,
+    y: u ** 3 * a.y + 3 * u ** 2 * t * c1.y + 3 * u * t ** 2 * c2.y + t ** 3 * b.y,
+  }
+}
+
+function nearestInsertion(segments, point) {
+  let result = null
+  let bestDistance = Infinity
+  for (const [index, segment] of segments.entries()) {
+    for (let step = 0; step <= 20; step++) {
+      const t = step / 20
+      const candidate = cubicPoint(segment, t)
+      const distance = Math.hypot(candidate.x - point.x, candidate.y - point.y)
+      if (distance < bestDistance) {
+        bestDistance = distance
+        result = { index, t: clamp(t, .2, .8) }
+      }
+    }
+  }
+  return result
+}
+
+function renderDraft() {
+  edgeLayer.querySelector('.edge-draft')?.remove()
+  if (!draft?.source || (!draft.cursor && !draft.bends.length)) return
+  const box = noteBox(board.notes.find(note => note.id === draft.source))
+  const points = [...draft.bends]
+  if (draft.cursor) points.push(draft.cursor)
+  const side = autoSide(box, points[0])
+  const start = anchorPoint(box, { side, offset: .5 })
+  const preview = document.createElementNS(edgeLayer.namespaceURI, 'path')
+  preview.setAttribute('class', 'edge-draft')
+  preview.setAttribute('d', spline([start, ...points], side).path)
+  edgeLayer.append(preview)
+}
+
+function openEdge(index, point = null, keyboard = false) {
+  if (draft) return
+  finishEdit()
+  selectedNote = null
+  selectedEdge = index
+  const edge = board.edges[index]
+  activeBend = edge.bends.length ? edge.bends.length - 1 : null
+  const route = routeFor(edge)
+  insertion = point ? nearestInsertion(route.segments, point) : null
+  refreshControls()
+  renderEdges()
+  if (keyboard) $('add-bend').focus({ preventScroll: true })
+}
+
+function routeFor(edge) {
+  const source = board.notes.find(note => note.id === edge.source)
+  const destination = board.notes.find(note => note.id === edge.destination)
+  return edgeRoute(edge, noteBox(source), noteBox(destination))
+}
+
+function positionHandle(handle, point) {
+  handle.style.left = `${point.x}px`
+  handle.style.top = `${point.y}px`
+}
+
+function renderHandles(edge, route) {
+  edgeHandles.hidden = !edge
+  if (!edge) return
+  const points = [route.start, ...edge.bends, route.end]
+  if (edgeHandles.childElementCount !== points.length) edgeHandles.replaceChildren()
+  points.forEach((point, index) => {
+    const endpoint = index === 0 ? 'start' : index === points.length - 1 ? 'end' : null
+    const bend = index - 1
+    let handle = edgeHandles.children[index]
+    if (!handle) {
+      handle = document.createElement('button')
+      handle.type = 'button'
+      handle.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || drag) return
+        const part = handle.dataset.endpoint || Number(handle.dataset.bend)
+        selectBend(typeof part === 'number' ? part : null)
+        const edge = board.edges[selectedEdge]
+        const noteId = part === 'start' ? edge.source : edge.destination
+        const note = typeof part === 'string' ? board.notes.find(item => item.id === noteId) : null
+        beginDrag(event)
+        drag.connection = { edge, part, note, origin: { x: parseFloat(handle.style.left), y: parseFloat(handle.style.top) } }
+        canvas.setPointerCapture(event.pointerId)
+      })
+      handle.addEventListener('click', () => selectBend(handle.dataset.endpoint ? null : Number(handle.dataset.bend)))
+      edgeHandles.append(handle)
+    }
+    handle.className = 'edge-handle'
+    handle.classList.toggle('endpoint', Boolean(endpoint))
+    handle.classList.toggle('active', !endpoint && bend === activeBend)
+    handle.dataset.endpoint = endpoint ?? ''
+    handle.dataset.bend = bend
+    handle.setAttribute('aria-label', endpoint ? `Move ${endpoint} point` : `Bend point ${bend + 1}`)
+    handle.title = endpoint ? `Drag to move the ${endpoint} along its note` : 'Drag to reshape the curve'
+    positionHandle(handle, point)
+  })
+}
+
+function selectBend(index) {
+  activeBend = index
+  if (index !== null) insertion = { index: index + 1, t: .5 }
+  refreshControls()
+  edgeHandles.querySelectorAll('.edge-handle').forEach(handle => {
+    handle.classList.toggle('active', !handle.dataset.endpoint && Number(handle.dataset.bend) === activeBend)
+  })
+}
+
+function renderEdges() {
+  const svgNS = edgeLayer.namespaceURI
+  const boxes = new Map(board.notes.map(note => [note.id, noteBox(note)]))
+  edgeLayer.innerHTML = `<defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L8 4.5L1 8" fill="none" stroke="#828092" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="arrow-active" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L8 4.5L1 8" fill="none" stroke="#f8ad95" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>`
+  let selectedRoute = null
+  for (const [index, connection] of board.edges.entries()) {
+    const { source, destination } = connection
+    if (!boxes.has(source) || !boxes.has(destination)) continue
+    const route = edgeRoute(connection, boxes.get(source), boxes.get(destination))
+    const edge = document.createElementNS(svgNS, 'g')
+    const selected = index === selectedEdge
+    edge.setAttribute('class', selected ? 'edge-control selected' : 'edge-control')
+    edge.setAttribute('role', 'button')
+    edge.setAttribute('tabindex', '0')
+    const sourceNote = board.notes.find(note => note.id === source)
+    const targetNote = board.notes.find(note => note.id === destination)
+    edge.setAttribute('aria-label', `Connection from ${noteLabel(sourceNote)} to ${noteLabel(targetNote)}`)
+    edge.innerHTML = `<path class="edge-hit" d="${route.path}"/><path class="edge-line" d="${route.path}" marker-end="url(#${selected ? 'arrow-active' : 'arrow'})"/>`
+    edge.addEventListener('click', event => {
+      const point = canvasPoint(event)
+      openEdge(index, toWorld(point.x, point.y))
+    })
+    edge.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        openEdge(index, null, true)
+      }
+    })
+    edgeLayer.append(edge)
+    if (selected) selectedRoute = route
+  }
+  renderHandles(selectedRoute ? board.edges[selectedEdge] : null, selectedRoute)
+  renderDraft()
+}
+
+function applyView() {
+  world.style.setProperty('--inverse-zoom', 1 / view.scale)
+  world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
+  const grid = 24 * view.scale
+  canvas.style.backgroundSize = `${grid}px ${grid}px`
+  canvas.style.backgroundPosition = `${view.x % grid}px ${view.y % grid}px`
+  $('zoom-value').textContent = `${Math.round(view.scale * 100)}%`
+}
+
+function toWorld(x, y) {
+  return { x: (x - view.x) / view.scale, y: (y - view.y) / view.scale }
+}
+
+function canvasPoint(event) {
+  const bounds = canvas.getBoundingClientRect()
+  return { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
+}
+
+function zoomAt(scale, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
+  const point = toWorld(x, y)
+  view.scale = Math.min(2.2, Math.max(.18, scale))
+  view.x = x - point.x * view.scale
+  view.y = y - point.y * view.scale
+  applyView()
+}
+
+function fitView() {
+  if (!board.notes.length) {
+    view = { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2, scale: 1 }
+  } else {
+    const boxes = board.notes.map(noteBox)
+    for (const edge of board.edges) {
+      boxes.push(...edge.bends.map(point => ({ ...point, width: 0, height: 0 })))
+    }
+    const left = Math.min(...boxes.map(box => box.x))
+    const top = Math.min(...boxes.map(box => box.y))
+    const right = Math.max(...boxes.map(box => box.x + box.width))
+    const bottom = Math.max(...boxes.map(box => box.y + box.height))
+    const width = right - left
+    const height = bottom - top
+    const margin = canvas.clientWidth < 760 ? 32 : 142
+    const scale = Math.min(1, Math.max(.18, Math.min((canvas.clientWidth - margin) / width, (canvas.clientHeight - 136) / height)))
+    view = {
+      x: (canvas.clientWidth - width * scale) / 2 - left * scale,
+      y: (canvas.clientHeight - height * scale) / 2 - top * scale,
+      scale,
+    }
+  }
+  applyView()
+}
+
+function beginDrag(event, note = null) {
+  drag = {
+    id: event.pointerId, note, moved: false,
+    startX: event.clientX, startY: event.clientY,
+    x: note?.x ?? view.x, y: note?.y ?? view.y,
+  }
+}
+
+function isBackground(event) {
+  return !event.target.closest('.note, .edge-control, button, .panel, .hint, input, textarea, a')
+}
+
+canvas.addEventListener('pointerdown', event => {
+  if (drag?.connection || !isBackground(event) || (event.button !== 0 && event.button !== 1)) return
+  finishEdit()
+  if (event.pointerType === 'touch') {
+    gesture.set(event.pointerId, canvasPoint(event))
+    canvas.setPointerCapture(event.pointerId)
+    if (gesture.size === 2) {
+      const [a, b] = gesture.values()
+      pinch = { distance: Math.hypot(b.x - a.x, b.y - a.y), scale: view.scale, point: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) }
+      drag = null
+      lastTouch = null
+    }
+    if (gesture.size > 1) return
+  }
+  if (event.button === 1) event.preventDefault()
+  beginDrag(event)
+})
+
+canvas.addEventListener('pointermove', event => {
+  if (gesture.has(event.pointerId)) gesture.set(event.pointerId, canvasPoint(event))
+  if (pinch && gesture.size >= 2) {
+    const [a, b] = gesture.values()
+    view.scale = Math.min(2.2, Math.max(.18, pinch.scale * Math.hypot(b.x - a.x, b.y - a.y) / Math.max(pinch.distance, 1)))
+    view.x = (a.x + b.x) / 2 - pinch.point.x * view.scale
+    view.y = (a.y + b.y) / 2 - pinch.point.y * view.scale
+    applyView()
+    return
+  }
+  if (!drag && draft?.source && event.pointerType !== 'touch') {
+    const point = canvasPoint(event)
+    draft.cursor = toWorld(point.x, point.y)
+    renderDraft()
+  }
+  if (!drag || drag.id !== event.pointerId) return
+  const dx = event.clientX - drag.startX
+  const dy = event.clientY - drag.startY
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return
+  if (!drag.moved) {
+    canvas.setPointerCapture(event.pointerId)
+    canvas.classList.add('dragging')
+    drag.moved = true
+    if (drag.note || drag.connection) drag.previous = structuredClone(board)
+  }
+  if (drag.connection) {
+    const { edge, part, note, origin } = drag.connection
+    const point = { x: origin.x + dx / view.scale, y: origin.y + dy / view.scale }
+    if (note) edge[part] = closestAnchor(noteBox(note), point)
+    else edge.bends[part] = point
+    renderEdges()
+  } else if (drag.note) {
+    drag.note.x = drag.x + dx / view.scale
+    drag.note.y = drag.y + dy / view.scale
+    moveCard(noteElements.get(drag.note.id), drag.note)
+    renderEdges()
+  } else {
+    view.x = drag.x + dx
+    view.y = drag.y + dy
+    applyView()
+  }
+})
+
+function endDrag(event) {
+  gesture.delete(event.pointerId)
+  if (gesture.size < 2) pinch = null
+  if (!drag || drag.id !== event.pointerId) return
+  if (drag.moved) {
+    if (drag.note || drag.connection) {
+      checkpoint(drag.previous)
+      board.example = false
+      saveBoard()
+      refreshControls()
+    }
+  } else if (!drag.note && !drag.connection && event.type === 'pointerup') {
+    if (draft) {
+      if (draft.source && event.button === 0) {
+        const point = canvasPoint(event)
+        const bend = toWorld(point.x, point.y)
+        const previous = draft.bends.at(-1)
+        if (!previous || Math.hypot(previous.x - bend.x, previous.y - bend.y) > 8 / view.scale) {
+          draft.bends.push(bend)
+          draft.cursor = null
+          renderDraft()
+        }
+      }
+    } else {
+      selectNote(null)
+    }
+    if (!draft && event.pointerType === 'touch') {
+      const point = canvasPoint(event)
+      const now = performance.now()
+      if (lastTouch && now - lastTouch.time < 320 && Math.hypot(point.x - lastTouch.x, point.y - lastTouch.y) < 30) {
+        createNote(toWorld(point.x, point.y))
+        lastTouch = null
+      } else {
+        lastTouch = { ...point, time: now }
+      }
+    }
+  }
+  drag = null
+  canvas.classList.remove('dragging')
+}
+
+canvas.addEventListener('pointerup', endDrag)
+canvas.addEventListener('pointercancel', endDrag)
+canvas.addEventListener('lostpointercapture', endDrag)
+canvas.addEventListener('dblclick', event => {
+  if (draft || !isBackground(event) || event.sourceCapabilities?.firesTouchEvents || event.pointerType === 'touch') return
+  const point = canvasPoint(event)
+  createNote(toWorld(point.x, point.y))
+})
+canvas.addEventListener('wheel', event => {
+  if (event.target.closest('textarea, pre')) return
+  event.preventDefault()
+  const point = canvasPoint(event)
+  zoomAt(view.scale * Math.exp(-event.deltaY * (event.deltaMode ? .035 : .0016)), point.x, point.y)
+}, { passive: false })
+
+canvas.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || event.target.closest('input, textarea, [contenteditable]') || event.isComposing) return
+  cancelConnection()
+  selectNote(null)
+  canvas.focus({ preventScroll: true })
+})
+
+$('new-note').addEventListener('click', newCenteredNote)
+$('first-note').addEventListener('click', newCenteredNote)
+$('draw-connection').addEventListener('click', () => {
+  if (draft) cancelConnection()
+  else startConnection(selectedNote)
+})
+$('cancel-connect').addEventListener('click', cancelConnection)
+$('add-bend').addEventListener('click', () => {
+  const edge = board.edges[selectedEdge]
+  const { segments } = routeFor(edge)
+  const { index, t } = insertion ?? { index: Math.floor((segments.length - 1) / 2), t: .5 }
+  const bend = cubicPoint(segments[index], t)
+  activeBend = index
+  insertion = { index: index + 1, t: .5 }
+  commit(() => { edge.bends.splice(index, 0, bend); board.example = false })
+  renderEdges()
+})
+$('remove-bend').addEventListener('click', () => {
+  const edge = board.edges[selectedEdge]
+  const remove = activeBend
+  activeBend = edge.bends.length > 1 ? Math.min(remove, edge.bends.length - 2) : null
+  insertion = { index: remove, t: .5 }
+  commit(() => { edge.bends.splice(remove, 1); board.example = false })
+  renderEdges()
+  if (activeBend === null) $('add-bend').focus()
+})
+$('remove-edge').addEventListener('click', () => {
+  const remove = selectedEdge
+  selectedEdge = activeBend = insertion = null
+  commit(() => { board.edges.splice(remove, 1); board.example = false })
+  renderEdges()
+  canvas.focus({ preventScroll: true })
+})
+$('zoom-out').addEventListener('click', () => zoomAt(view.scale / 1.2))
+$('zoom-in').addEventListener('click', () => zoomAt(view.scale * 1.2))
+$('zoom-value').addEventListener('click', () => zoomAt(1))
+$('fit').addEventListener('click', fitView)
+$('undo').addEventListener('click', () => restore(undoStack, redoStack))
+$('redo').addEventListener('click', () => restore(redoStack, undoStack))
+$('clear-example').addEventListener('click', () => {
+  finishEdit()
+  activeBend = insertion = null
+  selectedNote = selectedEdge = draft = null
+  commit(() => { board.notes = []; board.edges = []; board.example = false })
+  renderNotes()
+  fitView()
+})
+let previousTitle = null
+title.addEventListener('focus', () => { finishEdit(); previousTitle = structuredClone(board) })
+title.addEventListener('input', () => { board.title = title.value; saveBoard() })
+title.addEventListener('blur', () => {
+  board.title = title.value.trim() || initial.title
+  title.value = board.title
+  if (previousTitle && previousTitle.title !== board.title) {
+    const before = structuredClone(board)
+    before.title = previousTitle.title
+    checkpoint(before)
+  }
+  previousTitle = null
+  saveBoard()
+  refreshControls()
+})
+
+title.value = board.title
+renderNotes()
+refreshControls()
+fitView()
+saveBoard()
+
+})()
+</script>
+</body>
+</html>
