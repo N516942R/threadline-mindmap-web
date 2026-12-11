@@ -563,7 +563,7 @@ function newBoardId() {
 }
 
 function newEdge(source, destination, bends = []) {
-  return { source, destination, bends, start: null, end: null }
+  return { id: newBoardId(), source, destination, bends, start: null, end: null }
 }
 
 function chooseEdgeColor(edge, colored) {
@@ -638,12 +638,16 @@ function parseBoardData(data) {
       title: version === 2 ? note.title : legacyTitle(note.text),
       description: version === 2 ? note.description ?? '' : '' }
   })
+  const edgeIds = new Set()
   const edges = data.edges.map(item => {
     const edge = version === undefined && Array.isArray(item) ? newEdge(...item) : item
     if (!ids.has(edge?.source) || !ids.has(edge?.destination) || !Array.isArray(edge?.bends))
       throw Error('Invalid connection or missing note.')
     if (edge.color !== undefined && (typeof edge.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(edge.color))) throw Error('Invalid connection color.')
-    return { source: edge.source, destination: edge.destination, color: edge.color, bends: edge.bends.map(point),
+    const id = edge.id === undefined ? newBoardId() : edge.id
+    if (typeof id !== 'string' || !id.trim() || edgeIds.has(id)) throw Error('Invalid or duplicate connection ID.')
+    edgeIds.add(id)
+    return { id, source: edge.source, destination: edge.destination, color: edge.color, bends: edge.bends.map(point),
       start: anchor(edge.start), end: anchor(edge.end) }
   })
   const colored = edges.filter(edge => edge.color)
@@ -659,8 +663,9 @@ function exportBoard() {
   return structuredClone(board)
 }
 
-function newEntry(snapshot, persisted = false) {
-  return { board: snapshot, undo: [], redo: [], view: null, persisted }
+function newEntry(snapshot, persisted = false, disk = null, receipts = []) {
+  return { board: snapshot, undo: [], redo: [], view: null, persisted, disk,
+    revision: newBoardId(), receipts: Array.isArray(receipts) ? receipts.slice(-32) : [] }
 }
 
 function slotForKey(key) {
@@ -676,17 +681,30 @@ function saveStatus(saved) {
   $('save-label').textContent = saved ? 'Saved locally' : 'Local save unavailable'
 }
 
+function workspaceStorageKey() {
+  return activeWorkspaceId === 'migrated' ? originalBoardKey : workspacePrefix + activeWorkspaceId
+}
+
+function storeSnapshot(snapshot, receipts) {
+  const record = receipts.length ? { ...snapshot, _agentReceipts: receipts } : snapshot
+  const raw = JSON.stringify(record)
+  localStorage.setItem(workspaceStorageKey(), raw)
+  return raw
+}
+
 function saveBoard() {
-  currentEntry().board = board
+  const entry = currentEntry()
+  entry.board = board
   try {
-    // Upgrade the original slot atomically without requiring space for a second copy.
-    const key = activeWorkspaceId === 'migrated' ? originalBoardKey : workspacePrefix + activeWorkspaceId
-    localStorage.setItem(key, JSON.stringify(board))
-    currentEntry().persisted = true
+    const raw = storeSnapshot(board, entry.receipts)
+    if (raw !== entry.disk) entry.revision = newBoardId()
+    entry.disk = raw
+    entry.persisted = true
     saveStatus(true)
     return true
   } catch {
-    currentEntry().persisted = false
+    entry.persisted = false
+    entry.revision = newBoardId()
     saveStatus(false)
     return false
   }
@@ -701,9 +719,11 @@ function initializeWorkspaces() {
       const id = slotForKey(key)
       if (!id) continue
       try {
-        const parsed = JSON.parse(localStorage.getItem(key))
+        const raw = localStorage.getItem(key)
+        const parsed = JSON.parse(raw)
         const snapshot = parseBoardData(parsed)
-        workspaces.set(id, newEntry(snapshot, parsed.schemaVersion === 2 && parsed.edges.every(edge => edge.color)))
+        const migrated = parsed.schemaVersion === 2 && parsed.edges.every(edge => edge.color && edge.id)
+        workspaces.set(id, newEntry(snapshot, migrated, raw, parsed._agentReceipts))
       } catch { /* Leave an unreadable entry intact and continue loading the other maps. */ }
     }
   } catch { /* An in-memory workspace also works with unavailable storage. */ }
@@ -760,6 +780,7 @@ function openWorkspace(id) {
   }
   clearInteraction()
   activeWorkspaceId = id
+  currentEntry().revision = newBoardId()
   board = currentEntry().board
   title.value = board.title
   renderNotes()
@@ -974,7 +995,7 @@ function syncInspector() {
   renderDetails(note)
 }
 
-function finishEdit() {
+function finishEdit(persistUnchanged = true) {
   if (!editBefore) return
   const before = editBefore
   editBefore = null
@@ -982,7 +1003,7 @@ function finishEdit() {
   if (original && ['title', 'description', 'text'].some(field => boundNote[field] !== original[field])) checkpoint(before)
   else {
     board.example = before.example
-    saveBoard()
+    if (persistUnchanged) saveBoard()
   }
 }
 
@@ -1145,9 +1166,13 @@ new ResizeObserver(() => {
   if (floating) placeWindow(inspector.offsetLeft, inspector.offsetTop, inspector.offsetWidth, inspector.offsetHeight)
 }).observe(canvas)
 
+function blankNote(point) {
+  return { id: newBoardId(), x: point.x, y: point.y, text: '', title: '', description: '', tone: 'default' }
+}
+
 function createNote(point) {
   cancelConnection()
-  const note = { id: newBoardId(), x: point.x, y: point.y, text: '', title: '', description: '', tone: 'default' }
+  const note = blankNote(point)
   commit(() => { board.notes.push(note); board.example = false })
   renderNote(note)
   setSelection([note.id])
@@ -1790,22 +1815,391 @@ $('export-board').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 })
 
-async function registerBoardTool() {
-  if (typeof document.modelContext?.registerTool !== 'function') return
-  try {
-    await document.modelContext.registerTool({
-      name: 'export_board',
-      description: 'Read the active Threadline workspace, including note titles, descriptions, Markdown, positions and connections.',
-      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-      annotations: { readOnlyHint: true, untrustedContentHint: true },
-      execute(input) {
-        if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length)
-          throw Error('export_board expects an empty object.')
-        return exportBoard()
-      },
-    })
-  } catch {
-    console.warn('Threadline could not register export_board.')
+// The registered schemas also validate calls from clients that skip schema validation.
+const objectShape = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false })
+const stringShape = (maxLength, minLength = 0) => ({ type: 'string', minLength, maxLength })
+const integerShape = (maximum, minimum = 0) => ({ type: 'integer', minimum, maximum })
+const arrayShape = (items, maxItems, minItems = 1) => ({ type: 'array', items, minItems, maxItems })
+const choice = values => ({ type: 'string', enum: values })
+const offsetShape = integerShape(Number.MAX_SAFE_INTEGER)
+const identifier = { type: 'string', minLength: 1 }
+const flag = { type: 'boolean' }
+const pin = { workspaceId: identifier, revision: identifier }
+const contextShape = objectShape({ selectionOffset: offsetShape, limit: integerShape(50, 1) })
+const findShape = objectShape({ ...pin, query: stringShape(500), searchBody: flag, snippets: flag,
+  offset: offsetShape, limit: integerShape(40, 1) })
+const readShape = objectShape({ ...pin, ids: arrayShape(identifier, 10),
+  fields: arrayShape(choice(['title', 'description', 'markdown', 'relations']), 4),
+  markdownOffset: offsetShape, markdownLength: integerShape(4096, 1),
+  relationOffset: offsetShape, relationLimit: integerShape(40, 1) })
+const noteContents = { title: stringShape(2048), description: stringShape(8192), markdown: stringShape(131072) }
+const aliasShape = { ...stringShape(48, 2), pattern: '^\\$[a-zA-Z][a-zA-Z0-9_-]*$' }
+const operationShape = (op, properties, required = []) =>
+  objectShape({ op: choice([op]), ...properties }, ['op', ...required])
+const operations = [
+  operationShape('create_note', { ...noteContents, ref: aliasShape, near: identifier }, ['title']),
+  operationShape('update_note', { id: identifier, ...noteContents, appendMarkdown: noteContents.markdown,
+    replacePassage: objectShape({ from: stringShape(131072, 1), to: noteContents.markdown }, ['from', 'to']) }, ['id']),
+  operationShape('delete_note', { id: identifier }, ['id']),
+  operationShape('create_connection', { source: identifier, destination: identifier }, ['source', 'destination']),
+  operationShape('update_connection', { id: identifier, source: identifier, destination: identifier }, ['id']),
+  operationShape('delete_connection', { id: identifier }, ['id']),
+]
+const applyShape = objectShape({ ...pin, requestId: stringShape(96, 1), changes: arrayShape({ oneOf: operations }, 64) },
+  ['workspaceId', 'revision', 'requestId', 'changes'])
+
+function agentIssue(code, message) {
+  return Object.assign(new Error(message), { code })
+}
+
+function validateToolInput(shape, value, path = 'input') {
+  const invalid = detail => { throw agentIssue('invalid_input', path + ' ' + detail) }
+  if (shape.oneOf) {
+    const branch = shape.oneOf.find(option => option.properties.op.enum.includes(value?.op))
+    if (!branch) invalid('has an unknown operation.')
+    return validateToolInput(branch, value, path)
+  }
+  if (shape.type === 'object') {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) invalid('must be an object.')
+    for (const key of shape.required) if (!Object.hasOwn(value, key)) invalid('requires ' + key + '.')
+    for (const key of Object.keys(value)) {
+      if (!Object.hasOwn(shape.properties, key)) invalid('contains an unsupported field.')
+      validateToolInput(shape.properties[key], value[key], path + '.' + key)
+    }
+  } else if (shape.type === 'array') {
+    if (!Array.isArray(value) || value.length < shape.minItems || value.length > shape.maxItems)
+      invalid('must contain ' + shape.minItems + ' to ' + shape.maxItems + ' items.')
+    value.forEach((item, index) => validateToolInput(shape.items, item, path + '[' + index + ']'))
+  } else if (shape.type === 'integer') {
+    if (!Number.isSafeInteger(value) || value < shape.minimum || value > shape.maximum) invalid('is outside the allowed range.')
+  } else {
+    if (typeof value !== shape.type) invalid('must be a ' + shape.type + '.')
+    if (shape.enum && !shape.enum.includes(value)) invalid('contains an unsupported value.')
+    if (value.length < shape.minLength || value.length > shape.maxLength) invalid('has an invalid length.')
+    if (shape.pattern && !new RegExp(shape.pattern).test(value)) invalid('must be a reference such as $child.')
+  }
+}
+
+function activeVersion() {
+  return { workspaceId: activeWorkspaceId, revision: currentEntry().revision }
+}
+
+function checkPin(input) {
+  if (input.workspaceId !== undefined && input.workspaceId !== activeWorkspaceId)
+    throw agentIssue('workspace_changed', 'The open workspace changed. Read the current context.')
+  if (input.revision !== undefined && input.revision !== currentEntry().revision)
+    throw agentIssue('revision_conflict', 'The workspace changed. Read the affected notes before retrying.')
+}
+
+const shortTitle = title => title.length > 200 ? title.slice(0, 199) + '…' : title
+const nextOffset = (offset, count, total) => offset + count < total ? offset + count : null
+
+function getBoardContext({ selectionOffset = 0, limit = 20 }) {
+  const selection = []
+  const notesById = new Map(board.notes.map(note => [note.id, note]))
+  const total = selectedNotes.size + selectedEdges.size
+  let index = 0
+  for (const id of selectedNotes) {
+    if (index++ >= selectionOffset && selection.length < limit)
+      selection.push({ type: 'note', id, title: shortTitle(notesById.get(id).title) })
+  }
+  for (const { id, source, destination } of selectedEdges) {
+    if (index++ >= selectionOffset && selection.length < limit) selection.push({ type: 'connection', id, source, destination })
+  }
+  return { ...activeVersion(), title: shortTitle(board.title), noteCount: board.notes.length,
+    connectionCount: board.edges.length, selectionCount: total, selection,
+    nextSelectionOffset: nextOffset(selectionOffset, selection.length, total) }
+}
+
+function findNotes(input) {
+  checkPin(input)
+  const { query = '', searchBody = false, snippets = false, offset = 0, limit = 12 } = input
+  const needle = query.trim().toLowerCase()
+  const fields = searchBody ? ['title', 'description', 'text'] : ['title', 'description']
+  const notes = []
+  let matches = 0
+  for (const note of board.notes) {
+    const field = fields.find(key => note[key].toLowerCase().includes(needle))
+    if (!field || matches++ < offset || notes.length === limit) continue
+    const hit = { id: note.id, title: shortTitle(note.title) }
+    if (snippets && needle) {
+      const start = Math.max(0, note[field].toLowerCase().indexOf(needle) - 48)
+      hit.match = { field: field === 'text' ? 'markdown' : field, offset: start, snippet: note[field].slice(start, start + 140) }
+    }
+    notes.push(hit)
+  }
+  return { ...activeVersion(), notes, matches, nextOffset: nextOffset(offset, notes.length, matches) }
+}
+
+function readNotes(input) {
+  checkPin(input)
+  const { ids = [...selectedNotes], fields = ['title', 'description'], markdownOffset = 0,
+    markdownLength = 1024, relationOffset = 0, relationLimit = 12 } = input
+  if (ids.length > 10) throw agentIssue('limit_exceeded', 'Pass up to ten IDs from get_board_context at a time.')
+  const byId = new Map(board.notes.map(note => [note.id, note]))
+  const notes = [...new Set(ids)].map(id => {
+    const note = byId.get(id)
+    if (!note) throw agentIssue('not_found', 'A requested note is missing from this workspace.')
+    const result = { id }
+    for (const field of fields) {
+      if (field === 'markdown') {
+        const text = note.text.slice(markdownOffset, markdownOffset + markdownLength)
+        result.markdown = { text, length: note.text.length, nextOffset: nextOffset(markdownOffset, text.length, note.text.length) }
+      } else if (field === 'relations') {
+        const related = board.edges.filter(edge => edge.source === id || edge.destination === id)
+        const items = related.slice(relationOffset, relationOffset + relationLimit).map(edge => {
+          const outgoing = edge.source === id
+          const noteId = outgoing ? edge.destination : edge.source
+          return { id: edge.id, direction: outgoing ? 'outgoing' : 'incoming', noteId, title: shortTitle(byId.get(noteId).title) }
+        })
+        result.relations = { items, total: related.length, nextOffset: nextOffset(relationOffset, items.length, related.length) }
+      } else result[field] = note[field]
+    }
+    return result
+  })
+  return { ...activeVersion(), notes }
+}
+
+function freeNotePosition(notes, near) {
+  // Reserve room for a two-line title and description on auto-sized cards.
+  const boxes = notes.map(note => {
+    const measured = noteElements.has(note.id) ? noteBox(note) : null
+    return { id: note.id, x: note.x, y: note.y, width: measured?.width ?? note.width ?? 278,
+      height: Math.max(measured?.height ?? 0, note.height ?? 122) }
+  })
+  const anchor = boxes.find(box => box.id === near)
+  const center = toWorld(canvas.clientWidth / 2, canvas.clientHeight / 2)
+  const x = anchor ? anchor.x + anchor.width + 48 : Math.round(center.x - 139)
+  let y = anchor ? anchor.y : Math.round(center.y - 26)
+  const column = boxes.filter(box => x < box.x + box.width + 24 && x + 278 + 24 > box.x).sort((a, b) => a.y - b.y)
+  for (const box of column) {
+    if (y + 122 + 24 <= box.y) break
+    y = Math.max(y, box.y + box.height + 24)
+  }
+  return { x, y }
+}
+
+function updateNoteContents(note, change) {
+  const bodyEdits = ['markdown', 'appendMarkdown', 'replacePassage'].filter(key => key in change)
+  if (bodyEdits.length > 1 || (!bodyEdits.length && !('title' in change || 'description' in change)))
+    throw agentIssue('invalid_input', 'Supply at least one note field and at most one Markdown edit.')
+  if ('title' in change) note.title = change.title
+  if ('description' in change) note.description = change.description
+  if ('markdown' in change) note.text = change.markdown
+  if ('appendMarkdown' in change) note.text += change.appendMarkdown
+  if ('replacePassage' in change) {
+    const { from, to } = change.replacePassage
+    const start = note.text.indexOf(from)
+    if (start < 0 || note.text.indexOf(from, start + 1) >= 0)
+      throw agentIssue('passage_conflict', 'The passage must occur exactly once. Read the relevant Markdown again.')
+    note.text = note.text.slice(0, start) + to + note.text.slice(start + from.length)
+  }
+}
+
+function stageChanges(changes) {
+  const next = structuredClone(board)
+  const aliases = new Map()
+  const cascade = new Set()
+  function noteId(ref) {
+    const id = aliases.get(ref) ?? ref
+    if (!next.notes.some(note => note.id === id)) throw agentIssue('not_found', 'The referenced note does not exist.')
+    return id
+  }
+  function endpointPair(source, destination, updating) {
+    if (source === destination) throw agentIssue('self_connection', 'A connection needs two different notes.')
+    if (next.edges.some(edge => edge !== updating && edge.source === source && edge.destination === destination))
+      throw agentIssue('duplicate_connection', 'This directed connection already exists.')
+  }
+  for (const [index, change] of changes.entries()) {
+    try {
+      if (change.op === 'create_note') {
+        if (change.ref && (aliases.has(change.ref) || next.notes.some(note => note.id === change.ref)))
+          throw agentIssue('duplicate_ref', 'Use a distinct reference for each new note.')
+        const near = change.near === undefined ? null : noteId(change.near)
+        const note = blankNote(freeNotePosition(next.notes, near))
+        updateNoteContents(note, change)
+        next.notes.push(note)
+        if (change.ref) aliases.set(change.ref, note.id)
+      } else if (change.op === 'update_note' || change.op === 'delete_note') {
+        const id = noteId(change.id)
+        if (change.op === 'update_note') updateNoteContents(next.notes.find(note => note.id === id), change)
+        else {
+          next.notes = next.notes.filter(note => note.id !== id)
+          next.edges = next.edges.filter(edge => {
+            if (edge.source !== id && edge.destination !== id) return true
+            cascade.add(edge.id)
+            return false
+          })
+        }
+      } else if (change.op === 'create_connection') {
+        const source = noteId(change.source), destination = noteId(change.destination)
+        endpointPair(source, destination)
+        const edge = newEdge(source, destination)
+        edge.color = chooseEdgeColor(edge, next.edges)
+        next.edges.push(edge)
+      } else {
+        const edge = next.edges.find(item => item.id === change.id)
+        if (!edge) throw agentIssue('not_found', 'The referenced connection does not exist.')
+        if (change.op === 'delete_connection') next.edges = next.edges.filter(item => item !== edge)
+        else {
+          if (!('source' in change || 'destination' in change)) throw agentIssue('invalid_input', 'Supply a connection endpoint.')
+          const source = change.source === undefined ? edge.source : noteId(change.source)
+          const destination = change.destination === undefined ? edge.destination : noteId(change.destination)
+          if (source !== edge.source || destination !== edge.destination) {
+            endpointPair(source, destination, edge)
+            Object.assign(edge, { source, destination })
+          }
+        }
+      }
+    } catch (error) { error.operationIndex = index; throw error }
+  }
+  const created = [], counts = {}
+  const refs = new Map([...aliases].map(([ref, id]) => [id, ref]))
+  function summarize(before, after, kind, fields) {
+    const noun = kind === 'note' ? 'Notes' : 'Connections'
+    const remaining = new Map(before.map(item => [item.id, item]))
+    let added = 0, updated = 0
+    for (const item of after) {
+      const old = remaining.get(item.id)
+      if (!old) {
+        const result = { type: kind, id: item.id }
+        if (refs.has(item.id)) result.ref = refs.get(item.id)
+        created.push(result)
+        added++
+      } else if (fields.some(key => old[key] !== item[key])) updated++
+      remaining.delete(item.id)
+    }
+    if (added) counts['created' + noun] = added
+    if (updated) counts['updated' + noun] = updated
+    if (remaining.size) counts['deleted' + noun] = remaining.size
+    if (kind === 'connection') {
+      const cascaded = [...remaining.keys()].filter(id => cascade.has(id)).length
+      if (cascaded) counts.cascadeDeletedConnections = cascaded
+    }
+  }
+  summarize(board.notes, next.notes, 'note', ['title', 'description', 'text'])
+  summarize(board.edges, next.edges, 'connection', ['source', 'destination'])
+  return { next, changed: Object.keys(counts).length > 0, counts, created }
+}
+
+function showAgentChanges(next) {
+  finishEdit(false)
+  if (previousTitle !== null && previousTitle !== board.title) {
+    checkpoint({ ...structuredClone(board), title: previousTitle })
+    previousTitle = board.title
+  }
+  checkpoint(board)
+  const selectedEdgeIds = new Set([...selectedEdges].map(edge => edge.id))
+  const cardInFocus = document.activeElement?.closest('.note')
+  const focusedPart = document.activeElement?.dataset.direction || (document.activeElement?.closest('.connect') ? 'connect' : '')
+  board = next
+  currentEntry().board = next
+  const living = new Set(next.notes.map(note => note.id))
+  for (const id of selectedNotes) if (!living.has(id)) selectedNotes.delete(id)
+  selectedEdges.clear()
+  for (const edge of next.edges) if (selectedEdgeIds.has(edge.id)) selectedEdges.add(edge)
+  insertion = null
+  if (!singleEdge()) activeBend = null
+  const selected = singleNote()
+  if (boundNote && boundNote.id === selected?.id) {
+    boundNote = selected
+    for (const [key, value] of [['note-title', selected.title], ['note-description', selected.description], ['note-body', selected.text]]) {
+      const field = $(key)
+      if (field.value === value) continue
+      const { selectionStart, selectionEnd, selectionDirection, scrollTop } = field
+      field.value = value
+      if (document.activeElement === field) field.setSelectionRange(selectionStart, selectionEnd, selectionDirection)
+      field.scrollTop = scrollTop
+    }
+    if (previewing) showPreview(true)
+    renderDetails(selected)
+  } else if (!selected) setFloating(false)
+  renderNotes()
+  refreshControls()
+  if (cardInFocus) {
+    const card = noteElements.get(cardInFocus.dataset.id)
+    const part = focusedPart === 'connect' ? card?.querySelector('.connect') :
+      focusedPart ? card?.querySelector('[data-direction="' + CSS.escape(focusedPart) + '"]') : null
+    const focusTarget = part ?? card ?? canvas
+    focusTarget.focus({ preventScroll: true })
+  }
+}
+
+let composing = false
+document.addEventListener('compositionstart', () => { composing = true })
+document.addEventListener('compositionend', () => { composing = false })
+
+async function applyBoardChanges(input) {
+  const canonical = JSON.stringify(input.changes, (_, value) => {
+    if (!value || Array.isArray(value) || typeof value !== 'object') return value
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+  })
+  if (canonical.length > 262144) throw agentIssue('limit_exceeded', 'Split changes into batches under 256 Ki characters.')
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical))
+  const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+  function checkDisk(entry) {
+    let raw
+    try { raw = localStorage.getItem(workspaceStorageKey()) }
+    catch { throw agentIssue('storage_unavailable', 'Local storage is unavailable.') }
+    if (raw !== entry.disk) throw agentIssue('revision_conflict', 'Another tab changed this workspace. Read it again.')
+  }
+  function apply() {
+    checkPin({ workspaceId: input.workspaceId })
+    const entry = currentEntry()
+    checkDisk(entry)
+    const prior = entry.receipts.find(record => record?.requestId === input.requestId)
+    if (prior) {
+      if (prior.fingerprint !== fingerprint) throw agentIssue('request_id_conflict', 'This request ID already identifies different changes.')
+      return { ...prior.result, ...activeVersion(), replayed: true }
+    }
+    checkPin(input)
+    if (drag || pinch || draft || windowDrag || composing || boardDialog.open)
+      throw agentIssue('editor_busy', 'Finish the current editor gesture, connection, composition or dialog before retrying.')
+    const { next, changed, created, counts } = stageChanges(input.changes)
+    if (changed) next.example = false
+    const revision = changed ? newBoardId() : entry.revision
+    const result = { ...activeVersion(), revision, requestId: input.requestId, appliedRevision: revision, changed, counts, created }
+    const receipts = [...entry.receipts, { requestId: input.requestId, fingerprint, result }].slice(-32)
+    checkDisk(entry)
+    try { entry.disk = storeSnapshot(changed ? next : board, receipts) }
+    catch { throw agentIssue('storage_unavailable', 'Could not save this batch. The board and undo history are intact.') }
+    entry.persisted = true
+    entry.receipts = receipts
+    entry.revision = revision
+    if (changed) showAgentChanges(next)
+    saveStatus(true)
+    return result
+  }
+  return navigator.locks ? navigator.locks.request('threadline.edit.' + input.workspaceId, apply) : apply()
+}
+
+function registerBoardTools() {
+  const registry = document.modelContext
+  if (typeof registry?.registerTool !== 'function') return
+  const lifecycle = new AbortController()
+  window.addEventListener('pagehide', event => { if (!event.persisted) lifecycle.abort() })
+  const tools = [
+    ['get_board_context', 'Start here for the open workspace ID, revision, counts and current selection. Page selection with selectionOffset.', contextShape, getBoardContext],
+    ['find_notes', 'Search titles and descriptions across the open workspace. Omit query to list. Set searchBody or snippets only when needed. Page with offset.', findShape, findNotes],
+    ['read_notes', 'Read up to ten IDs or the selected notes. Default fields are title and description. Request markdown or directed relations explicitly. Offsets in Markdown use UTF-16 code units.', readShape, readNotes],
+    ['apply_board_changes', 'Edit the open board in one undoable batch. Pass workspaceId and revision from a read, plus a unique requestId. Retry identical changes with the same requestId. Reference earlier created notes by $ref in near, source, destination or id. A note deletion includes attached connections. For Markdown choose markdown, appendMarkdown or a unique replacePassage.', applyShape, applyBoardChanges],
+    ['export_board', 'Read the full active workspace including Markdown and layout. Prefer focused reads for individual tasks.', objectShape({}), exportBoard],
+  ]
+  for (const [name, description, inputSchema, action] of tools) {
+    const annotations = { readOnlyHint: name !== 'apply_board_changes', untrustedContentHint: true }
+    const register = async () => {
+      try {
+        await registry.registerTool({ name, description, inputSchema, annotations, async execute(input) {
+          try { validateToolInput(inputSchema, input); return await action(input) }
+          catch (error) {
+            if (!error.code) throw error
+            return { ok: false, code: error.code, message: error.message,
+              ...(error.operationIndex === undefined ? {} : { operationIndex: error.operationIndex }) }
+          }
+        } }, { signal: lifecycle.signal })
+      } catch { console.warn('Threadline could not register ' + name + '.') }
+    }
+    void register()
   }
 }
 
@@ -1970,10 +2364,17 @@ window.addEventListener('storage', event => {
   if (!id || !event.newValue) return
   try {
     if (localStorage.getItem(event.key) !== event.newValue) return
-    const next = parseBoard(event.newValue)
     const entry = workspaces.get(id)
-    if (entry && JSON.stringify(entry.board) === JSON.stringify(next)) return
-    workspaces.set(id, newEntry(next, true))
+    if (entry?.disk === event.newValue) return
+    const parsed = JSON.parse(event.newValue)
+    const next = parseBoardData(parsed)
+    const incoming = newEntry(next, true, event.newValue, parsed._agentReceipts)
+    if (entry && JSON.stringify(parseBoardData(entry.board)) === JSON.stringify(next)) {
+      entry.disk = incoming.disk
+      entry.receipts = incoming.receipts
+      return
+    }
+    workspaces.set(id, incoming)
     if (id === activeWorkspaceId) {
       editBefore = previousTitle = null
       clearInteraction()
@@ -1987,7 +2388,7 @@ window.addEventListener('storage', event => {
 })
 
 initializeWorkspaces()
-registerBoardTool()
+registerBoardTools()
 
 })()
 </script>

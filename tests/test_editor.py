@@ -26,7 +26,7 @@ def old_board():
     }
 
 
-class EditorTests(unittest.TestCase):
+class BrowserCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.playwright = sync_playwright().start()
@@ -37,6 +37,8 @@ class EditorTests(unittest.TestCase):
         cls.browser.close()
         cls.playwright.stop()
 
+
+class EditorTests(BrowserCase):
     def setUp(self):
         self.context = self.browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
         self.addCleanup(self.context.close)
@@ -71,7 +73,7 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(first["boardId"], old_board()["boardId"])
         self.assertEqual(first["notes"][0]["title"], "Alpha")
         self.assertEqual(first["notes"][0]["text"], old_board()["notes"][0]["text"])
-        self.assertEqual([{k: v for k, v in edge.items() if k != "color"} for edge in first["edges"]], old_board()["edges"])
+        self.assertEqual([{k: v for k, v in edge.items() if k not in ("id", "color")} for edge in first["edges"]], old_board()["edges"])
         self.page.locator("#workspace-toggle").click()
         self.page.locator("#add-workspace").click()
         blank = self.snapshot()
@@ -180,19 +182,20 @@ class EditorTests(unittest.TestCase):
         stored = self.snapshot()
         for edge in stored["edges"]:
             del edge["color"]
+            del edge["id"]
         self.page.evaluate("v => localStorage.setItem('threadline.board.v1', JSON.stringify(v))", stored)
         self.page.add_init_script("""Object.defineProperty(document, 'modelContext', {
-            value: { registerTool(tool) { window.testTool = tool } }
+            value: { registerTool(tool) { (window.testTools ??= {})[tool.name] = tool } }
         })""")
         self.page.reload()
         upgraded = self.snapshot()
-        self.assertTrue(all(edge["color"] for edge in upgraded["edges"]))
+        self.assertTrue(all(edge["color"] and edge["id"] for edge in upgraded["edges"]))
         self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('threadline.board.v1'))"), upgraded)
         self.page.locator("#zoom-in").click()
         note = self.page.locator('.note[data-id="a"]')
         note.locator("h1").click()
         self.assert_grip_moves(note, "se")
-        self.assertEqual(self.page.evaluate("window.testTool.execute({})"), self.snapshot())
+        self.assertEqual(self.page.evaluate("window.testTools.export_board.execute({})"), self.snapshot())
         note.locator("h1").dblclick()
         window = self.page.locator("#inspector")
         before = window.bounding_box()

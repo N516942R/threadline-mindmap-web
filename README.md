@@ -12,13 +12,36 @@ Select one note to resize it using any of its four sides or corners. Its connect
 - Drag the background to pan. Hold **Ctrl** (or **Command** on macOS) and drag the background to box-select intersecting notes and connection curves. Drag any selected item to move the group. A connection between two selected notes keeps its shape. Dragging a selected line with an unselected endpoint moves its bends and keeps that endpoint attached to its note.
 - Press **Delete** with the map focused to remove selected items. Deleting a note also removes its connections. Undo or redo each group move or deletion in one step. Each workspace has its own editing history for the current session.
 
-## Move a board or read it with an agent
+## Move a board
 
 Choose **Export** to download the active workspace as a local `.threadline.json` snapshot. Choose **Import** and review the title and counts before replacing the active map. Undo restores its previous contents during the same session. To keep both maps, create a new workspace and import into it.
 
 Version 2 snapshots include the board ID, note titles, descriptions, Markdown, layout, and connection geometry. Version 1 and unversioned boards can also be imported. Their note titles come from the first Markdown heading or first nonempty line, with the original Markdown preserved. Boards with an ID keep it. Older boards without an ID receive one. Keep real exports outside your source checkout.
 
-With the editor open in a WebMCP-enabled browser, ask your agent to read the current board with `export_board` and input `{}`. For example, “Which notes connect to the writing step?” The tool returns the same board data as the file export, including text currently being edited. The editor uses browser-local storage and requires no API key.
+## Work on the open board with an agent
+
+Open Threadline in a browser with website tools enabled. Select a note and ask, for example, “Add three steps under the selected note, connect each one to it and give each step a one-line description.” The changes appear on the map. One **Undo** reverses the batch. The tools work on the workspace open in that tab and use its browser-local storage. Different browser profiles have their own boards.
+
+| Tool | What to use it for |
+| --- | --- |
+| `get_board_context` | Get the workspace ID, revision, counts and selected notes or connections. Large selections are paginated. |
+| `find_notes` | Find notes anywhere on the open board by title or description. Enable `searchBody` for Markdown and `snippets` for a short matching passage. Omit the query to list notes. |
+| `read_notes` | Read the selection or up to ten note IDs. Choose `title`, `description`, `markdown` or `relations`. Markdown and neighbor lists have independent offsets and limits. Relations include direction, connection ID and neighboring note. |
+| `apply_board_changes` | Create, edit or delete notes and directed connections in one ordered batch of up to 64 changes. Deleting a note includes its attached connections. |
+| `export_board` | Get the full active workspace with Markdown, colors and geometry, equivalent to **Export**. |
+
+Use the `workspaceId` and `revision` from a focused read for the write. Both can also pin a follow-up read or a page of results. Name each write with a unique `requestId`. Retry the same changes with that ID if a response gets lost. Threadline remembers the latest 32 receipts per workspace across reloads. A replay returns the original `appliedRevision` and the current `revision`. After a revision conflict, read the affected notes again before issuing a new edit.
+
+For example, the following `changes` adds a note beside an existing parent and connects it in one write. Substitute the parent ID returned by a read. A `$ref` refers to a note created earlier in this batch.
+
+```json
+[
+  {"op": "create_note", "ref": "$draft", "near": "parent-id", "title": "First draft", "description": "Outline the argument"},
+  {"op": "create_connection", "source": "parent-id", "destination": "$draft"}
+]
+```
+
+In `update_note`, use `markdown` to replace the body, `appendMarkdown` to add text, or `replacePassage: {"from": "...", "to": "..."}` to replace one exact, unique passage. Omitted fields keep their values. Use `update_connection` with its ID and a new `source`, `destination`, or both. Its ID, color, anchors and bends survive the edit. Older boards acquire connection IDs when opened or imported. A successful write returns change counts and new IDs. Invalid changes fail the entire batch.
 
 ## Deploy your own private ChatGPT Site
 
