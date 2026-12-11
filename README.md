@@ -4,6 +4,8 @@ Threadline is a standalone mind-map editor with Markdown notes and connections. 
 
 ## Work with your map
 
+Select one note to resize it using any of its four sides or corners. Its connections follow the new outline. The floating editor has the same eight grips. A focused grip also responds to arrow keys. Each connection receives a persistent color shared by its line and arrowhead. Board exports include these colors and resized card dimensions.
+
 - Click the **Threadline** logo or name to switch workspaces or create an empty one. Rename the active workspace in the top bar. The last active workspace reopens on reload. An existing single-board installation opens its saved map as the first workspace.
 - A note shows its title and optional one-line description. Click it to edit those fields and the Markdown body in the right-hand panel. **Preview** renders the Markdown. **Details** lists the note ID and incoming and outgoing connections.
 - Double-click a note to float the same editor above the map. Drag its title bar to move it, drag its lower-right corner to resize it, or use the dock button to return it to the right. Panning or zooming the map keeps the floating editor in place.

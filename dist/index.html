@@ -67,8 +67,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 #edges { position: absolute; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 .edge-control { pointer-events: none; cursor: pointer; }
 .edge-hit { stroke: transparent; stroke-width: 20; fill: none; pointer-events: stroke; }
-.edge-line { stroke: #828092; stroke-width: 1.8; fill: none; }
-.edge-control:hover .edge-line, .edge-control:focus-visible .edge-line, .edge-control.selected .edge-line { stroke: var(--accent); }
+.edge-line { stroke: currentColor; stroke-width: 1.8; fill: none; }
+.edge-control:hover .edge-line, .edge-control:focus-visible .edge-line { stroke-width: 2.4; }
 .canvas-heading { position: absolute; top: 27px; left: 28px; pointer-events: none; padding: 0 10px 6px 0; text-shadow: 0 2px 6px var(--canvas), 0 0 8px var(--canvas); }
 .canvas-heading h1 { font-size: 1.0625rem; margin: 0 0 4px; font-weight: 650; letter-spacing: -.015em; }
 .canvas-heading p { margin: 0; color: var(--muted); font-size: .875rem; }
@@ -215,8 +215,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 .property-content dd { margin: 0; overflow-wrap: anywhere; }
 .property-content dd ul { margin: 0; padding-left: 17px; }
 #delete-note { display: inline-flex; gap: 7px; align-items: center; align-self: flex-start; }
-#resize-inspector { display: none; }
-.floating #resize-inspector { display: grid; width: 23px; height: 23px; position: absolute; bottom: 1px; right: 1px; cursor: nwse-resize; touch-action: none; color: var(--muted); background: var(--panel); }
+.size-grip { display: none; position: absolute; z-index: 3; border: 0; padding: 0; width: 14px; height: 14px; border-radius: 4px; background: transparent; transform: translate(-50%, -50%); touch-action: none; }
+.size-grip::after { content: ''; width: 6px; height: 6px; border: 1px solid var(--accent); border-radius: 2px; background: var(--panel); }
+.size-grip:hover::after, .size-grip:focus-visible::after { background: var(--accent); }
+.note.resizable > .size-grip, .floating > .size-grip { display: grid; place-items: center; }
+.note > .size-grip { transform: translate(-50%, -50%) scale(clamp(.7, var(--inverse-zoom, 1), 2)); }
+.floating { --grip-inset: 7px; }
+.note.short-card .note-bar h1 { -webkit-line-clamp: 1; }
+.note { min-width: 146px; min-height: 52px; }
+.note.short-card:has(.note-description:not([hidden])) { min-height: 77px; }
 #marquee { position: absolute; pointer-events: none; z-index: 3; border: 1px solid #ffb79d; background: #f8ad9522; }
 #selection-status { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); pointer-events: none; padding: 6px 12px; font-size: .875rem; white-space: nowrap; }
 .edge-control.selected .edge-line { stroke-width: 2.7; }
@@ -321,7 +328,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
       <details id="note-details"><summary>Details</summary><dl><dt>Note ID</dt><dd><code id="property-id"></code></dd><dt>Incoming</dt><dd id="incoming"></dd><dt>Outgoing</dt><dd id="outgoing"></dd></dl></details>
       <button class="quiet" id="delete-note"><span data-icon="trash"></span>Delete note</button>
     </div>
-    <button class="icon-button" id="resize-inspector" data-icon="resize" aria-label="Resize editor" title="Drag or use arrow keys to resize"></button>
   </aside>
   </div>
 <script>
@@ -560,6 +566,26 @@ function newEdge(source, destination, bends = []) {
   return { source, destination, bends, start: null, end: null }
 }
 
+function chooseEdgeColor(edge, colored) {
+  const used = new Set(colored.map(item => item.color))
+  const adjacent = colored.filter(item => [item.source, item.destination].some(id => id === edge.source || id === edge.destination))
+  const rgb = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16))
+  const nearby = adjacent.map(item => rgb(item.color))
+  let best, bestDistance = -1
+  for (let i = 0; i < 32; i++) {
+    const hue = Math.random() * 6
+    const high = 217 + Math.floor(Math.random() * 39), low = 95 + Math.floor(Math.random() * 49)
+    const mid = Math.round(low + (high - low) * (1 - Math.abs(hue % 2 - 1)))
+    const channels = [[high, mid, low], [mid, high, low], [low, high, mid], [low, mid, high], [mid, low, high], [high, low, mid]][Math.floor(hue)]
+    const color = '#' + channels.map(n => n.toString(16).padStart(2, '0')).join('')
+    if (used.has(color) && (i < 31 || best)) continue
+    const distance = nearby.reduce((d, other) => Math.min(d, Math.hypot(...channels.map((v, k) => v - other[k]))), Infinity)
+    if (distance > bestDistance) { bestDistance = distance; best = color }
+    if (!nearby.length) break
+  }
+  return best
+}
+
 function emptyBoard() {
   const names = new Set(Array.from(workspaces.values(), entry => entry.board.title))
   const base = 'Untitled workspace'
@@ -602,7 +628,13 @@ function parseBoardData(data) {
     if (version === 2 && (typeof note.title !== 'string' || (note.description !== undefined && typeof note.description !== 'string')))
       throw Error('Invalid note title or description.')
     ids.add(note.id)
-    return { id: note.id, ...point(note), tone: note.tone, text: note.text,
+    const size = {}
+    for (const axis of ['width', 'height']) {
+      if (note[axis] === undefined) continue
+      if (!Number.isFinite(note[axis]) || note[axis] <= 0) throw Error('Invalid note size.')
+      size[axis] = note[axis]
+    }
+    return { id: note.id, ...point(note), ...size, tone: note.tone, text: note.text,
       title: version === 2 ? note.title : legacyTitle(note.text),
       description: version === 2 ? note.description ?? '' : '' }
   })
@@ -610,9 +642,16 @@ function parseBoardData(data) {
     const edge = version === undefined && Array.isArray(item) ? newEdge(...item) : item
     if (!ids.has(edge?.source) || !ids.has(edge?.destination) || !Array.isArray(edge?.bends))
       throw Error('Invalid connection or missing note.')
-    return { source: edge.source, destination: edge.destination, bends: edge.bends.map(point),
+    if (edge.color !== undefined && (typeof edge.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(edge.color))) throw Error('Invalid connection color.')
+    return { source: edge.source, destination: edge.destination, color: edge.color, bends: edge.bends.map(point),
       start: anchor(edge.start), end: anchor(edge.end) }
   })
+  const colored = edges.filter(edge => edge.color)
+  for (const edge of edges) {
+    if (edge.color) continue
+    edge.color = chooseEdgeColor(edge, colored)
+    colored.push(edge)
+  }
   return { schemaVersion: 2, boardId, title: data.title, example: data.example, notes, edges }
 }
 
@@ -663,7 +702,8 @@ function initializeWorkspaces() {
       if (!id) continue
       try {
         const parsed = JSON.parse(localStorage.getItem(key))
-        workspaces.set(id, newEntry(parseBoardData(parsed), parsed.schemaVersion === 2))
+        const snapshot = parseBoardData(parsed)
+        workspaces.set(id, newEntry(snapshot, parsed.schemaVersion === 2 && parsed.edges.every(edge => edge.color)))
       } catch { /* Leave an unreadable entry intact and continue loading the other maps. */ }
     }
   } catch { /* An in-memory workspace also works with unavailable storage. */ }
@@ -813,6 +853,7 @@ function refreshControls() {
   canvas.classList.toggle('connecting', Boolean(draft))
   for (const [id, element] of noteElements) {
     element.classList.toggle('selected', selectedNotes.has(id))
+    element.classList.toggle('resizable', !draft && selectedNotes.size === 1 && !selectedEdges.size && selectedNotes.has(id))
     element.classList.toggle('source', id === draft?.source)
   }
   const count = selectedNotes.size + selectedEdges.size
@@ -865,6 +906,7 @@ function renderNote(note) {
     else startConnection(note.id)
   })
   noteElements.set(note.id, card)
+  addSizeGrips(card)
   moveCard(card, note)
   updateCard(note)
   noteLayer.append(card)
@@ -961,7 +1003,43 @@ for (const [control, field] of [['note-title', 'title'], ['note-description', 'd
 $('toggle-preview').addEventListener('click', () => showPreview(!previewing))
 $('delete-note').addEventListener('click', deleteSelection)
 
-function placeWindow(left, top, width, height) {
+const gripNames = { n: 'top', ne: 'top right', e: 'right', se: 'bottom right', s: 'bottom', sw: 'bottom left', w: 'left', nw: 'top left' }
+function addSizeGrips(element) {
+  const near = 'var(--grip-inset, 0px)', far = 'calc(100% - var(--grip-inset, 0px))'
+  for (const [direction, name] of Object.entries(gripNames)) {
+    const grip = document.createElement('button')
+    grip.type = 'button'
+    grip.className = 'size-grip'
+    grip.dataset.direction = direction
+    grip.title = 'Resize from ' + name + ' · drag or use arrow keys'
+    grip.setAttribute('aria-label', 'Resize from ' + name)
+    if (element === inspector && direction === 'se') grip.id = 'resize-inspector'
+    Object.assign(grip.style, {
+      left: direction.includes('w') ? near : direction.includes('e') ? far : '50%',
+      top: direction.includes('n') ? near : direction.includes('s') ? far : '50%',
+      cursor: direction + '-resize',
+    })
+    element.append(grip)
+  }
+}
+
+function resizeBox(box, side, dx, dy, minWidth, minHeight, bounds = {}) {
+  let { x, y, width, height } = box
+  const right = x + width, bottom = y + height
+  if (side.includes('w')) {
+    x = clamp(x + dx, bounds.left ?? -Infinity, right - minWidth)
+    width = right - x
+  }
+  if (side.includes('n')) {
+    y = clamp(y + dy, bounds.top ?? -Infinity, bottom - minHeight)
+    height = bottom - y
+  }
+  if (side.includes('e')) width = clamp(width + dx, minWidth, (bounds.right ?? Infinity) - x)
+  if (side.includes('s')) height = clamp(height + dy, minHeight, (bounds.bottom ?? Infinity) - y)
+  return { x, y, width, height }
+}
+
+function windowBounds() {
   const stage = $('studio').getBoundingClientRect()
   const area = canvas.getBoundingClientRect()
   const inset = Math.min(8, area.width / 8, area.height / 8)
@@ -969,6 +1047,11 @@ function placeWindow(left, top, width, height) {
   const y = area.top - stage.top + inset
   const w = Math.max(1, area.width - 2 * inset)
   const h = Math.max(1, area.height - 2 * inset)
+  return { left: x, top: y, right: x + w, bottom: y + h, width: w, height: h }
+}
+
+function placeWindow(left, top, width, height) {
+  const { left: x, top: y, width: w, height: h } = windowBounds()
   width = clamp(width, Math.min(280, w), w)
   height = clamp(height, Math.min(225, h), h)
   Object.assign(inspector.style, {
@@ -1016,31 +1099,47 @@ $('close-inspector').addEventListener('click', () => {
   focusTarget.focus({ preventScroll: true })
 })
 
-function startWindowDrag(event, resize) {
-  if (!floating || event.button !== 0 || (!resize && event.target.closest('button'))) return
-  const grip = event.currentTarget
-  windowDrag = { id: event.pointerId, resize, x: event.clientX, y: event.clientY,
-    left: inspector.offsetLeft, top: inspector.offsetTop, width: inspector.offsetWidth, height: inspector.offsetHeight }
+function windowBox() {
+  return { x: inspector.offsetLeft, y: inspector.offsetTop, width: inspector.offsetWidth, height: inspector.offsetHeight }
+}
+
+function resizeWindow(box, side, dx, dy) {
+  const bounds = windowBounds()
+  const next = resizeBox(box, side, dx, dy, Math.min(280, bounds.width), Math.min(225, bounds.height), bounds)
+  placeWindow(next.x, next.y, next.width, next.height)
+}
+
+addSizeGrips(inspector)
+inspector.addEventListener('pointerdown', event => {
+  if (!floating || event.button !== 0 || windowDrag) return
+  const grip = event.target.closest('.size-grip') ?? event.target.closest('#inspector-bar')
+  if (!grip || (!grip.dataset.direction && event.target.closest('button'))) return
+  windowDrag = { id: event.pointerId, side: grip.dataset.direction, x: event.clientX, y: event.clientY, box: windowBox() }
   grip.setPointerCapture(event.pointerId)
   event.preventDefault()
-}
-$('inspector-bar').addEventListener('pointerdown', event => startWindowDrag(event, false))
-$('resize-inspector').addEventListener('pointerdown', event => startWindowDrag(event, true))
+})
 inspector.addEventListener('pointermove', event => {
   if (windowDrag?.id !== event.pointerId) return
-  const { resize, left, top, width, height, x, y } = windowDrag
+  const { side, box, x, y } = windowDrag
   const dx = event.clientX - x
   const dy = event.clientY - y
-  if (resize) placeWindow(left, top, width + dx, height + dy)
-  else placeWindow(left + dx, top + dy, width, height)
+  if (side) resizeWindow(box, side, dx, dy)
+  else placeWindow(box.x + dx, box.y + dy, box.width, box.height)
 })
 inspector.addEventListener('lostpointercapture', () => { windowDrag = null })
-$('resize-inspector').addEventListener('keydown', event => {
+document.addEventListener('keydown', event => {
+  const side = event.target.closest('.size-grip')?.dataset.direction
+  if (!side) return
   const deltas = { ArrowRight: [16, 0], ArrowLeft: [-16, 0], ArrowDown: [0, 16], ArrowUp: [0, -16] }
   if (!Object.hasOwn(deltas, event.key)) return
   event.preventDefault()
   const [dx, dy] = deltas[event.key]
-  placeWindow(inspector.offsetLeft, inspector.offsetTop, inspector.offsetWidth + dx, inspector.offsetHeight + dy)
+  if ((dx && !/[ew]/.test(side)) || (dy && !/[ns]/.test(side))) return
+  if (inspector.contains(event.target)) resizeWindow(windowBox(), side, dx, dy)
+  else {
+    const note = singleNote()
+    if (note) commit(() => { resizeNote(note, noteBox(note), side, dx, dy); board.example = false })
+  }
 })
 new ResizeObserver(() => {
   if (floating) placeWindow(inspector.offsetLeft, inspector.offsetTop, inspector.offsetWidth, inspector.offsetHeight)
@@ -1064,13 +1163,24 @@ function newCenteredNote() {
 }
 
 function moveCard(card, note) {
+  card.style.width = note.width === undefined ? '' : note.width + 'px'
+  card.style.height = note.height === undefined ? '' : note.height + 'px'
+  card.classList.toggle('short-card', note.height < 94)
   card.style.left = `${note.x}px`
   card.style.top = `${note.y}px`
 }
 
 function noteBox(note) {
   const card = noteElements.get(note.id)
-  return { x: note.x, y: note.y, width: card.offsetWidth, height: card.offsetHeight }
+  const size = getComputedStyle(card)
+  return { x: note.x, y: note.y, width: parseFloat(size.width), height: parseFloat(size.height) }
+}
+
+function resizeNote(note, box, side, dx, dy) {
+  const next = resizeBox(box, side, dx, dy, 146, note.description.trim() ? 77 : 52)
+  Object.assign(note, next)
+  moveCard(noteElements.get(note.id), note)
+  renderEdges()
 }
 
 const outward = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] }
@@ -1242,6 +1352,7 @@ function connectTo(destination) {
   const { source, bends } = draft
   if (source === destination || board.edges.some(edge => edge.source === source && edge.destination === destination)) return
   const edge = newEdge(source, destination, bends)
+  edge.color = chooseEdgeColor(edge, board.edges)
   draft = null
   commit(() => { board.edges.push(edge); board.example = false })
   renderEdges()
@@ -1293,7 +1404,6 @@ function paintEdgeSelection() {
     const selected = selectedEdges.has(edge)
     element.classList.toggle('selected', selected)
     element.setAttribute('aria-pressed', String(selected))
-    element.lastElementChild.setAttribute('marker-end', selected ? 'url(#arrow-active)' : 'url(#arrow)')
   }
   renderHandles(draft || (drag?.mode === 'marquee' && drag.moved) ? null : singleEdge())
 }
@@ -1309,13 +1419,6 @@ function renderEdges() {
   if (!board) return
   const svgNS = edgeLayer.namespaceURI
   const boxes = new Map(board.notes.map(note => [note.id, noteBox(note)]))
-  if (!edgeLayer.querySelector('defs')) {
-    edgeLayer.innerHTML = '<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L8 4.5L1 8" fill="none" stroke="#828092" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>'
-    const active = $('arrow').cloneNode(true)
-    active.id = 'arrow-active'
-    active.firstElementChild.setAttribute('stroke', '#f8ad95')
-    $('arrow').after(active)
-  }
   const present = new Set(board.edges)
   for (const [edge, element] of edgeElements) {
     if (present.has(edge)) continue
@@ -1329,13 +1432,17 @@ function renderEdges() {
       element.setAttribute('class', 'edge-control')
       element.setAttribute('role', 'button')
       element.setAttribute('tabindex', '0')
-      element.innerHTML = '<path class="edge-hit"/><path class="edge-line"/>'
+      element.innerHTML = '<defs><marker markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L8 4.5L1 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><path class="edge-hit"/><path class="edge-line"/>'
+      element.style.color = edge.color
       edgeElements.set(edge, element)
       edgeLayer.append(element)
     }
     element.dataset.edge = index
+    const marker = element.querySelector('marker')
+    marker.id = 'connection-arrow-' + index
+    element.lastElementChild.setAttribute('marker-end', 'url(#' + marker.id + ')')
     const route = edgeRoute(edge, boxes.get(edge.source), boxes.get(edge.destination))
-    for (const path of element.children) path.setAttribute('d', route.path)
+    for (const path of element.querySelectorAll(':scope > path')) path.setAttribute('d', route.path)
   }
   updateEdgeLabels()
   paintEdgeSelection()
@@ -1454,7 +1561,7 @@ function startMovement() {
   drag.moved = true
   canvas.setPointerCapture(drag.id)
   canvas.classList.add('dragging')
-  if (drag.mode === 'group' || drag.mode === 'handle') drag.before = structuredClone(board)
+  if (['group', 'handle', 'resize'].includes(drag.mode)) drag.before = structuredClone(board)
   if (drag.mode === 'group') drag.origins = groupOrigins()
   if (drag.mode === 'marquee') {
     drag.boxes = board.notes.map(note => {
@@ -1501,7 +1608,8 @@ canvas.addEventListener('pointerdown', event => {
   if (event.button !== 0 && event.button !== 1) return
   const target = event.target
   const handle = target.closest('.edge-handle')
-  if (!handle && target.closest('button, .panel, .hint, input, textarea, a')) return
+  const sizeGrip = target.closest('.size-grip')
+  if (!handle && !sizeGrip && target.closest('button, .panel, .hint, input, textarea, a')) return
   const start = canvasPoint(event)
   if (event.pointerType === 'touch') {
     gesture.set(event.pointerId, start)
@@ -1524,6 +1632,11 @@ canvas.addEventListener('pointerdown', event => {
   if (event.button === 1) {
     event.preventDefault()
     drag = { ...base, mode: 'pan', view: { ...view } }
+    return
+  }
+  if (sizeGrip && !draft) {
+    const note = singleNote()
+    if (note) drag = { ...base, mode: 'resize', note, side: sizeGrip.dataset.direction, box: noteBox(note) }
     return
   }
   if (handle && !draft) {
@@ -1582,6 +1695,7 @@ canvas.addEventListener('pointermove', event => {
     startMovement()
   }
   if (drag.mode === 'marquee') updateMarquee(point)
+  else if (drag.mode === 'resize') resizeNote(drag.note, drag.box, drag.side, dx / view.scale, dy / view.scale)
   else if (drag.mode === 'group') moveGroup(dx / view.scale, dy / view.scale)
   else if (drag.mode === 'handle') {
     const next = { x: drag.origin.x + dx / view.scale, y: drag.origin.y + dy / view.scale }
