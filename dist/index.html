@@ -88,21 +88,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 .note[data-tone="green"] { --note-accent: #a7cfb6; }
 .note[data-tone="blue"] { --note-accent: #9dbbe9; }
 .note[data-tone="gold"] { --note-accent: #e4c384; }
-.note.selected, .note.editing { border-color: var(--note-accent); z-index: 1; }
+.note.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 6px 16px #0005; z-index: 1; }
 .note.source { outline: 2px solid var(--accent); outline-offset: 4px; }
 .connecting .note:not(.source) { cursor: pointer; }
 .connecting .note:not(.source):hover { outline: 2px solid var(--accent); outline-offset: 4px; }
-.note-bar { height: 37px; display: flex; justify-content: space-between; align-items: center; margin: 3px 5px 0 13px; cursor: grab; }
-.note-type { display: flex; align-items: center; gap: 7px; color: var(--note-accent); font-size: .78rem; font-weight: 640; }
-.note-type svg { width: 14px; height: 14px; }
-.note-actions { display: flex; align-items: center; }
-.note-actions .icon-button { width: 28px; height: 28px; color: #b9b6c4; }
-.note-actions svg { width: 16px; height: 16px; }
-.note .remove, .note .edit, .note .done { display: none; }
-.note.selected:not(.editing) .remove, .note.selected:not(.editing) .edit { display: inline-grid; }
-.note.editing .done { display: inline-flex; }
-.note.editing .connect { display: none; }
-.note .done { border-radius: 6px; color: var(--accent); align-items: center; height: 28px; }
+.note { padding: 10px 12px 10px 16px; cursor: grab; user-select: none; }
+.note-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.note-bar h1 { margin: 0; min-width: 0; font-size: 1.075rem; line-height: 1.32; font-weight: 650; letter-spacing: -.025em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.note .connect { width: 30px; height: 30px; flex: none; color: var(--note-accent); }
+.note-description { margin: 3px 0 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #bbb8c7; font-size: .9rem; }
 .note-text { padding: 2px 16px 16px; min-height: 57px; font-size: 1rem; line-height: 1.48; overflow-wrap: anywhere; cursor: text; }
 .note-text :first-child { margin-top: 0; }
 .note-text :last-child { margin-bottom: 0; }
@@ -118,7 +112,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 .note-text a { color: var(--note-accent); text-underline-offset: 3px; }
 .note-text hr { border: 0; border-top: 1px solid var(--border); }
 .note-text .placeholder { color: var(--muted); font-style: italic; }
-.markdown-input { display: block; width: calc(100% - 24px); margin: 0 12px 12px; min-height: 113px; max-height: 65vh; padding: 8px; resize: vertical; background: #1b1c22; border: 1px solid #42434e; border-radius: 7px; outline-offset: 1px; font: .92rem/1.5 ui-monospace, monospace; touch-action: pan-y; }
 .bottom { position: absolute; bottom: 23px; left: 26px; right: 26px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; pointer-events: none; }
 .bottom > * { pointer-events: auto; }
 .zoom { display: flex; align-items: center; justify-self: start; padding: 3px; gap: 2px; }
@@ -185,11 +178,61 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
   .connection-panel { bottom: 91px; }
 }
 </style>
+  <style>
+#studio { position: relative; display: flex; flex: 1; min-height: 0; isolation: isolate; }
+#canvas { min-width: 0; container-type: inline-size; }
+.brand { justify-self: start; border: 0; padding: 5px 7px 5px 0; border-radius: 8px; background: transparent; }
+.brand:hover, .brand[aria-expanded="true"] { color: var(--accent); }
+.brand[aria-expanded="true"] .brand-icon { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--accent); }
+.side { background: #202127; display: flex; flex-direction: column; min-height: 0; }
+.side-head { height: 59px; flex: none; border-bottom: 1px solid var(--border); padding: 0 13px 0 19px; display: flex; gap: 7px; align-items: center; }
+.side-head h2 { flex: 1; margin: 0; font-size: 1rem; line-height: 1.3; letter-spacing: -.02em; }
+.side-head > [data-icon] { color: var(--accent); }
+#workspace-sidebar { width: clamp(210px, 20vw, 270px); flex: none; border-right: 1px solid var(--border); z-index: 5; }
+#workspace-list { list-style: none; margin: 0; padding: 12px; overflow: auto; }
+.workspace-row { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; padding: 10px; border: 1px solid transparent; background: transparent; border-radius: 7px; font-size: .94rem; }
+.workspace-row span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.workspace-row:hover { background: #292a32; }
+.workspace-row[aria-current="true"] { background: #382c30; border-color: #64484a; color: #ffd1bf; }
+#add-workspace { margin: 14px 14px 0; justify-content: flex-start; }
+#inspector { width: clamp(284px, 26vw, 370px); flex: none; border-left: 1px solid var(--border); --note-accent: var(--accent); z-index: 4; }
+#inspector.floating { position: absolute; z-index: 7; border: 1px solid #56505c; border-radius: 13px; box-shadow: 0 18px 52px #0007; overflow: hidden; }
+#inspector.floating .side-head { cursor: grab; touch-action: none; user-select: none; }
+.property-content { min-height: 0; overflow: auto; padding: 19px; display: flex; flex: 1; flex-direction: column; gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 7px; flex: none; }
+.field > label, .field-head label, .property-content summary { color: #d3cfd9; font-size: .88rem; font-weight: 600; }
+.field input, .field textarea, #body-preview { width: 100%; min-width: 0; border: 1px solid #42424d; border-radius: 7px; background: #191a20; padding: 9px 10px; font: inherit; }
+#note-title { font-weight: 600; }
+.field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.body-field { flex: 1 0 auto; }
+#note-body, #body-preview { flex: 1; min-height: 126px; }
+#note-body { resize: none; font: .95rem/1.55 ui-monospace, monospace; }
+#body-preview { line-height: 1.5; cursor: text; }
+.property-content details { border-top: 1px solid var(--border); padding-top: 13px; }
+.property-content summary { cursor: pointer; }
+.property-content dl { font-size: .875rem; line-height: 1.5; margin: 12px 0 0; }
+.property-content dt { color: var(--muted); margin-top: 8px; }
+.property-content dd { margin: 0; overflow-wrap: anywhere; }
+.property-content dd ul { margin: 0; padding-left: 17px; }
+#delete-note { display: inline-flex; gap: 7px; align-items: center; align-self: flex-start; }
+#resize-inspector { display: none; }
+.floating #resize-inspector { display: grid; width: 23px; height: 23px; position: absolute; bottom: 1px; right: 1px; cursor: nwse-resize; touch-action: none; color: var(--muted); background: var(--panel); }
+#marquee { position: absolute; pointer-events: none; z-index: 3; border: 1px solid #ffb79d; background: #f8ad9522; }
+#selection-status { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); pointer-events: none; padding: 6px 12px; font-size: .875rem; white-space: nowrap; }
+.edge-control.selected .edge-line { stroke-width: 2.7; }
+@container (max-width: 850px) { .bottom { grid-template-columns: 1fr 1fr; } .hint { display: none; } }
+@media (max-width: 850px) {
+  #workspace-sidebar, #inspector:not(.floating) { position: absolute; top: 0; bottom: 0; box-shadow: 0 6px 28px #0005; }
+  #workspace-sidebar { left: 0; width: min(278px, calc(100% - 42px)); }
+  #inspector:not(.floating) { right: 0; width: min(355px, calc(100% - 42px)); }
+}
+@media (max-width: 480px) { .property-content { padding: 14px; gap: 12px; } .side-head { height: 48px; } }
+  </style>
   
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-icon" data-icon="brand"></span><span>Threadline</span></div>
+    <button class="brand" id="workspace-toggle" aria-label="Workspaces" aria-expanded="false" aria-controls="workspace-sidebar" title="Workspaces"><span class="brand-icon" data-icon="brand"></span><span>Threadline</span></button>
     <div class="board-heading"><span data-icon="board"></span><input id="board-title" aria-label="Board name" maxlength="80" spellcheck="false"><span class="title-edit" data-icon="edit"></span></div>
     <div class="header-actions">
       <div id="save-status" class="save-status" role="status"><span data-icon="check"></span><span id="save-label">Saved locally</span></div>
@@ -203,6 +246,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
     <p id="import-message"></p>
     <form method="dialog"><button value="cancel" autofocus>Close</button> <button id="replace-board" value="replace">Replace board</button></form>
   </dialog>
+  <div id="studio">
+  <aside class="side" id="workspace-sidebar" aria-labelledby="workspace-heading" hidden>
+    <div class="side-head"><h2 id="workspace-heading">Workspaces</h2><button class="icon-button" id="close-workspaces" aria-label="Close workspaces" data-icon="close"></button></div>
+    <button class="primary" id="add-workspace"><span data-icon="plus"></span>New workspace</button>
+    <ul id="workspace-list"></ul>
+  </aside>
   <main id="canvas" aria-label="Mind map canvas" tabindex="0">
     <div id="world">
       <svg id="edges" aria-label="Connections" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -210,6 +259,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
       <div id="edge-handles" aria-label="Connection handles"></div>
     </div>
 
+    <div id="marquee" hidden></div>
+    <div id="selection-status" class="panel" role="status" hidden></div>
     <div class="canvas-heading">
       <h1>Mind map</h1>
       <p id="counts"></p>
@@ -223,7 +274,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
     <div id="empty" class="empty" hidden>
       <span class="empty-icon" data-icon="note"></span>
       <h2>Start with a note</h2>
-      <p>Double-click anywhere on the canvas to write.</p>
+      <p>Double-click the canvas to create your first note.</p>
       <button id="first-note" class="primary"><span data-icon="plus"></span> New note</button>
     </div>
 
@@ -246,13 +297,33 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
         <span class="separator"></span>
         <button id="fit" class="icon-button" title="Fit notes to view" aria-label="Fit notes to view"><span data-icon="fit"></span></button>
       </div>
-      <div class="hint"><span data-icon="mouse"></span> <span>Double-click to write <span class="hint-dot">·</span> Drag the background to pan</span></div>
+      <div class="hint"><span data-icon="mouse"></span> <span>Ctrl + drag to select <span class="hint-dot">·</span> Drag the background to pan</span></div>
       <div class="board-actions">
         <button id="draw-connection" class="quiet" aria-pressed="false"><span data-icon="link"></span>Draw connection</button>
         <button id="clear-example" class="quiet">Start blank</button>
       </div>
     </div>
   </main>
+  <aside id="inspector" class="side" aria-labelledby="inspector-heading" hidden>
+    <div class="side-head" id="inspector-bar">
+      <span data-icon="note"></span><h2 id="inspector-heading">Note properties</h2>
+      <button class="icon-button" id="toggle-dock" aria-label="Open floating editor" title="Open floating editor" data-icon="undock"></button>
+      <button class="icon-button" id="close-inspector" aria-label="Close properties" title="Close properties" data-icon="close"></button>
+    </div>
+    <div class="property-content">
+      <div class="field"><label for="note-title">Title</label><input id="note-title" placeholder="Untitled note"></div>
+      <div class="field"><label for="note-description">Description</label><input id="note-description" placeholder="Optional one-line description"></div>
+      <div class="field body-field">
+        <div class="field-head"><label for="note-body">Markdown</label><button class="quiet" id="toggle-preview" aria-pressed="false">Preview</button></div>
+        <textarea id="note-body" placeholder="Write in Markdown…" spellcheck="true"></textarea>
+        <div id="body-preview" class="note-text" aria-label="Markdown preview" hidden></div>
+      </div>
+      <details id="note-details"><summary>Details</summary><dl><dt>Note ID</dt><dd><code id="property-id"></code></dd><dt>Incoming</dt><dd id="incoming"></dd><dt>Outgoing</dt><dd id="outgoing"></dd></dl></details>
+      <button class="quiet" id="delete-note"><span data-icon="trash"></span>Delete note</button>
+    </div>
+    <button class="icon-button" id="resize-inspector" data-icon="resize" aria-label="Resize editor" title="Drag or use arrow keys to resize"></button>
+  </aside>
+  </div>
 <script>
 /*
 # License information
@@ -404,40 +475,41 @@ const edgeLayer = $('edges')
 const edgeHandles = $('edge-handles')
 const title = $('board-title')
 const noteElements = new Map()
-const undoStack = []
-const redoStack = []
-const storageKey = 'threadline.board.v1'
-const initial = {
-  title: 'Untitled board', example: true,
-  notes: [
-    { id: 'friction', x: 0, y: 145, tone: 'lavender', text: '## Current friction\n- Too many tool switches\n- Shortcuts interrupt writing' },
-    { id: 'workflow', x: 370, y: 145, tone: 'peach', text: '# My workflow\nWrite first. Connect ideas as they take shape.' },
-    { id: 'writing', x: 744, y: 0, tone: 'green', text: '## Writing\nUse **Markdown** for ideas, decisions, or a full specification.' },
-    { id: 'connections', x: 744, y: 250, tone: 'blue', text: '## Connections\nClick the link icon on a note, then click the destination.' },
-    { id: 'question', x: 370, y: 377, tone: 'gold', text: '## Open question\nWhat belongs together?' },
-  ],
-  edges: [['friction', 'workflow'], ['workflow', 'writing'], ['workflow', 'connections'], ['workflow', 'question']],
-}
-function newEdge(source, destination, bends = []) {
-  return { source, destination, bends, start: null, end: null }
-}
 
-let board = loadBoard()
-board.schemaVersion ??= 1
-board.boardId ??= newBoardId()
-board.edges = board.edges.map(edge => Array.isArray(edge) ? newEdge(...edge) : edge)
+const edgeElements = new Map()
+const workspaces = new Map()
+const workspacePrefix = 'threadline.workspace.v2.'
+const activeWorkspaceKey = 'threadline.activeWorkspace.v2'
+const originalBoardKey = 'threadline.board.v1'
+const selectedNotes = new Set()
+const selectedEdges = new Set()
+const inspector = $('inspector')
+const sidebar = $('workspace-sidebar')
+const marquee = $('marquee')
+const gesture = new Map()
+let activeWorkspaceId = null
+let board = null
 let view = { x: 0, y: 0, scale: 1 }
-let selectedNote = null
-let selectedEdge = null
 let activeBend = null
 let insertion = null
 let draft = null
-let editor = null
 let drag = null
-let gesture = new Map()
 let pinch = null
 let lastTouch = null
-let storageAvailable = true
+let boundNote = null
+let editBefore = null
+let floating = false
+let windowDrag = null
+let previewing = false
+let deferredDockId = null
+let dockTimer = 0
+
+Object.assign(icons, {
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  undock: '<path d="M12 5H5v14h14v-7m-6-9h8v8m0-8-10 10"/>',
+  dock: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/>',
+  resize: '<path d="m10 18 8-8m-3 9 4-4"/>',
+})
 
 function icon(name) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`
@@ -484,18 +556,34 @@ function newBoardId() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
 
-function exportBoard() {
-  return structuredClone(board)
+function newEdge(source, destination, bends = []) {
+  return { source, destination, bends, start: null, end: null }
+}
+
+function emptyBoard() {
+  const names = new Set(Array.from(workspaces.values(), entry => entry.board.title))
+  const base = 'Untitled workspace'
+  let name = base
+  for (let i = 2; names.has(name); i++) name = base + ' ' + i
+  return { schemaVersion: 2, boardId: newBoardId(), title: name, example: false, notes: [], edges: [] }
+}
+
+function legacyTitle(text) {
+  const heading = markdown.lexer(text).find(token => token.type === 'heading')
+  return (heading?.text ?? text.split(/\r?\n/).find(line => line.trim()) ?? '').trim()
 }
 
 function parseBoard(fileText) {
-  const data = JSON.parse(fileText)
+  return parseBoardData(JSON.parse(fileText))
+}
+
+function parseBoardData(data) {
   if (!data || typeof data !== 'object') throw Error('Expected a board object.')
-  const legacy = !Object.hasOwn(data, 'schemaVersion')
-  if (!legacy && data.schemaVersion !== 1) throw Error('Unsupported board format version.')
+  const version = data.schemaVersion
+  if (version !== undefined && version !== 1 && version !== 2) throw Error('Unsupported board format version.')
   if (typeof data.title !== 'string' || typeof data.example !== 'boolean' ||
       !Array.isArray(data.notes) || !Array.isArray(data.edges)) throw Error('Missing board fields.')
-  const boardId = legacy && data.boardId === undefined ? newBoardId() : data.boardId
+  const boardId = version === undefined && data.boardId === undefined ? newBoardId() : data.boardId
   if (typeof boardId !== 'string' || !boardId.trim()) throw Error('Missing board ID.')
   const ids = new Set()
   function point(p) {
@@ -511,97 +599,248 @@ function parseBoard(fileText) {
   const notes = data.notes.map(note => {
     if (typeof note?.id !== 'string' || !note.id.trim() || ids.has(note.id) ||
         typeof note.text !== 'string' || typeof note.tone !== 'string') throw Error('Invalid or duplicate note.')
+    if (version === 2 && (typeof note.title !== 'string' || (note.description !== undefined && typeof note.description !== 'string')))
+      throw Error('Invalid note title or description.')
     ids.add(note.id)
-    return { id: note.id, ...point(note), text: note.text, tone: note.tone }
+    return { id: note.id, ...point(note), tone: note.tone, text: note.text,
+      title: version === 2 ? note.title : legacyTitle(note.text),
+      description: version === 2 ? note.description ?? '' : '' }
   })
   const edges = data.edges.map(item => {
-    const edge = legacy && Array.isArray(item) ? newEdge(...item) : item
+    const edge = version === undefined && Array.isArray(item) ? newEdge(...item) : item
     if (!ids.has(edge?.source) || !ids.has(edge?.destination) || !Array.isArray(edge?.bends))
       throw Error('Invalid connection or missing note.')
     return { source: edge.source, destination: edge.destination, bends: edge.bends.map(point),
       start: anchor(edge.start), end: anchor(edge.end) }
   })
-  return { schemaVersion: 1, boardId, title: data.title, example: data.example, notes, edges }
+  return { schemaVersion: 2, boardId, title: data.title, example: data.example, notes, edges }
 }
 
-function loadBoard() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey))
-    if (saved && Array.isArray(saved.notes) && Array.isArray(saved.edges)) return saved
-  } catch {
-    // The canvas remains usable if storage is disabled.
-  }
-  return structuredClone(initial)
+function exportBoard() {
+  return structuredClone(board)
+}
+
+function newEntry(snapshot, persisted = false) {
+  return { board: snapshot, undo: [], redo: [], view: null, persisted }
+}
+
+function slotForKey(key) {
+  if (key === originalBoardKey) return 'migrated'
+  return key?.startsWith(workspacePrefix) ? key.slice(workspacePrefix.length) : null
+}
+
+function currentEntry() {
+  return workspaces.get(activeWorkspaceId)
+}
+
+function saveStatus(saved) {
+  $('save-label').textContent = saved ? 'Saved locally' : 'Local save unavailable'
 }
 
 function saveBoard() {
+  currentEntry().board = board
   try {
-    localStorage.setItem(storageKey, JSON.stringify(board))
-    if (!storageAvailable) $('save-label').textContent = 'Saved locally'
-    storageAvailable = true
+    // Upgrade the original slot atomically without requiring space for a second copy.
+    const key = activeWorkspaceId === 'migrated' ? originalBoardKey : workspacePrefix + activeWorkspaceId
+    localStorage.setItem(key, JSON.stringify(board))
+    currentEntry().persisted = true
+    saveStatus(true)
+    return true
   } catch {
-    if (storageAvailable) $('save-label').textContent = 'Local save unavailable'
-    storageAvailable = false
+    currentEntry().persisted = false
+    saveStatus(false)
+    return false
   }
 }
 
+function initializeWorkspaces() {
+  let preferred = null
+  try {
+    preferred = localStorage.getItem(activeWorkspaceKey)
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      const id = slotForKey(key)
+      if (!id) continue
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key))
+        workspaces.set(id, newEntry(parseBoardData(parsed), parsed.schemaVersion === 2))
+      } catch { /* Leave an unreadable entry intact and continue loading the other maps. */ }
+    }
+  } catch { /* An in-memory workspace also works with unavailable storage. */ }
+  if (!workspaces.size) workspaces.set(newBoardId(), newEntry(emptyBoard()))
+  openWorkspace(workspaces.has(preferred) ? preferred : workspaces.keys().next().value)
+}
+
+function renderWorkspaceList() {
+  const list = $('workspace-list')
+  list.replaceChildren()
+  for (const [id, entry] of workspaces) {
+    const item = document.createElement('li')
+    const row = document.createElement('button')
+    row.className = 'workspace-row'
+    row.innerHTML = '<span data-icon="board">' + icon('board') + '</span><span></span>'
+    row.lastElementChild.textContent = entry.board.title || 'Untitled workspace'
+    if (id === activeWorkspaceId) row.setAttribute('aria-current', 'true')
+    row.addEventListener('click', () => {
+      openWorkspace(id)
+      showWorkspaces(false)
+      canvas.focus({ preventScroll: true })
+    })
+    item.append(row)
+    list.append(item)
+  }
+}
+
+function showWorkspaces(open) {
+  sidebar.hidden = !open
+  $('workspace-toggle').setAttribute('aria-expanded', String(open))
+  if (open) {
+    renderWorkspaceList()
+    sidebar.querySelector('[aria-current]')?.focus()
+  }
+}
+
+function clearInteraction() {
+  selectedNotes.clear()
+  selectedEdges.clear()
+  activeBend = insertion = draft = drag = pinch = lastTouch = windowDrag = null
+  clearDockDelay()
+  gesture.clear()
+  marquee.hidden = true
+  canvas.classList.remove('dragging')
+  setFloating(false)
+}
+
+function openWorkspace(id) {
+  if (activeWorkspaceId === id) return
+  if (board) {
+    cancelDrag()
+    finishEdit()
+    currentEntry().view = { ...view }
+  }
+  clearInteraction()
+  activeWorkspaceId = id
+  board = currentEntry().board
+  title.value = board.title
+  renderNotes()
+  refreshControls()
+  if (currentEntry().view) {
+    view = { ...currentEntry().view }
+    applyView()
+  } else fitView()
+  if (currentEntry().persisted || saveBoard()) {
+    saveStatus(true)
+    try { localStorage.setItem(activeWorkspaceKey, id) } catch { saveStatus(false) }
+  }
+  renderWorkspaceList()
+}
+
 function checkpoint(previous) {
-  undoStack.push(previous)
-  if (undoStack.length > 80) undoStack.shift()
-  redoStack.length = 0
+  const entry = currentEntry()
+  entry.undo.push(previous)
+  if (entry.undo.length > 80) entry.undo.shift()
+  entry.redo.length = 0
 }
 
 function commit(change) {
+  finishEdit()
   checkpoint(structuredClone(board))
   change()
   saveBoard()
   refreshControls()
 }
 
-function restore(from, to) {
+function restore(direction) {
+  cancelDrag()
   finishEdit()
+  const entry = currentEntry()
+  const from = entry[direction]
   if (!from.length) return
+  const to = direction === 'undo' ? entry.redo : entry.undo
   to.push(structuredClone(board))
   board = from.pop()
-  activeBend = insertion = null
-  selectedNote = selectedEdge = draft = null
+  clearInteraction()
   title.value = board.title
   renderNotes()
   saveBoard()
+  refreshControls()
+  renderWorkspaceList()
+}
+
+function noteLabel(note) {
+  return note.title.trim() || 'Untitled note'
+}
+
+function singleNote() {
+  if (selectedNotes.size !== 1 || selectedEdges.size) return null
+  const id = selectedNotes.values().next().value
+  return board.notes.find(note => note.id === id) ?? null
+}
+
+function singleEdge() {
+  return selectedEdges.size === 1 && !selectedNotes.size ? selectedEdges.values().next().value : null
+}
+
+function setSelection(noteIds = [], edges = []) {
+  if (selectedNotes.size === noteIds.length && selectedEdges.size === edges.length &&
+      noteIds.every(id => selectedNotes.has(id)) && edges.every(edge => selectedEdges.has(edge))) return
+  finishEdit()
+  const previous = singleNote()
+  clearDockDelay()
+  selectedNotes.clear()
+  selectedEdges.clear()
+  for (const id of noteIds) selectedNotes.add(id)
+  for (const edge of edges) selectedEdges.add(edge)
+  activeBend = insertion = null
+  if (previous !== singleNote()) setFloating(false)
   refreshControls()
 }
 
 function refreshControls() {
   const notes = board.notes.length
   const edges = board.edges.length
-  $('counts').textContent = `${notes} ${notes === 1 ? 'note' : 'notes'} · ${edges} ${edges === 1 ? 'connection' : 'connections'}`
+  $('counts').textContent = notes + (notes === 1 ? ' note' : ' notes') + ' · ' + edges + (edges === 1 ? ' connection' : ' connections')
   $('empty').hidden = notes > 0
   $('clear-example').hidden = !board.example
-  $('undo').disabled = !undoStack.length && !editor?.changed
-  $('redo').disabled = !redoStack.length || Boolean(editor?.changed)
+  $('undo').disabled = !currentEntry().undo.length && !editBefore
+  $('redo').disabled = !currentEntry().redo.length || Boolean(editBefore)
   $('connect-prompt').hidden = !draft
   $('connect-instructions').textContent = draft?.source ? 'Click the canvas to add bends, or click a note to finish.' : 'Click the starting note.'
   $('draw-connection').disabled = notes < 2
   $('draw-connection').setAttribute('aria-pressed', String(Boolean(draft)))
-  $('edge-toolbar').hidden = selectedEdge === null
+  $('edge-toolbar').hidden = !singleEdge() || Boolean(draft)
   $('remove-bend').disabled = activeBend === null
   canvas.classList.toggle('connecting', Boolean(draft))
   for (const [id, element] of noteElements) {
-    element.classList.toggle('selected', id === selectedNote)
+    element.classList.toggle('selected', selectedNotes.has(id))
     element.classList.toggle('source', id === draft?.source)
   }
+  const count = selectedNotes.size + selectedEdges.size
+  $('selection-status').hidden = count < 2
+  $('selection-status').textContent = count + ' selected'
+  paintEdgeSelection()
+  syncInspector()
 }
 
-function noteLabel(note) {
-  return note.text.split('\n').find(line => line.trim())?.replace(/^\s*#+\s+/, '').trim().slice(0, 100) || 'Empty note'
+function deleteSelection() {
+  if (!selectedNotes.size && !selectedEdges.size) return
+  commit(() => {
+    board.edges = board.edges.filter(edge => !selectedEdges.has(edge) && !selectedNotes.has(edge.source) && !selectedNotes.has(edge.destination))
+    board.notes = board.notes.filter(note => !selectedNotes.has(note.id))
+    board.example = false
+    clearInteraction()
+    renderNotes()
+  })
+  canvas.focus({ preventScroll: true })
 }
 
-function writePreview(note, body) {
-  body.innerHTML = note.text.trim() ? markdown.parse(note.text) : '<p class="placeholder">Double-click to write</p>'
-}
-
-function button(name, label, className = name) {
-  return `<button class="icon-button ${className}" aria-label="${label}" title="${label}" type="button">${icon(name)}</button>`
+function updateCard(note) {
+  const card = noteElements.get(note.id)
+  card.setAttribute('aria-label', noteLabel(note))
+  card.querySelector('h1').textContent = noteLabel(note)
+  const description = card.querySelector('.note-description')
+  description.textContent = note.description
+  description.hidden = !note.description.trim()
 }
 
 const resizeNotes = new ResizeObserver(() => renderEdges())
@@ -619,204 +858,209 @@ function renderNote(note) {
   card.dataset.id = note.id
   card.dataset.tone = note.tone
   card.tabIndex = 0
-  card.setAttribute('aria-label', noteLabel(note))
-  card.innerHTML = `
-    <div class="note-bar" title="Drag to move">
-      <span class="note-type">${icon('grip')}Note</span>
-      <div class="note-actions">
-        ${button('edit', 'Edit note')}
-        ${button('trash', 'Delete note', 'remove')}
-        ${button('link', 'Draw connection from this note', 'connect')}
-        <button class="quiet done" type="button">Done</button>
-      </div>
-    </div>
-    <div class="note-text"></div>`
-  moveCard(card, note)
-  const body = card.querySelector('.note-text')
-  writePreview(note, body)
-  card.addEventListener('click', event => {
-    if (event.target.closest('button, textarea')) return
-    if (draft) {
-      event.preventDefault()
-      connectTo(note.id)
-      return
-    }
-    if (event.target.closest('a')) return
-    if (editor?.note !== note) finishEdit()
-    selectNote(note.id)
-  })
-  body.addEventListener('dblclick', event => {
-    if (!draft && !event.target.closest('a')) startEdit(note)
-  })
-  let lastTap = 0
-  body.addEventListener('pointerup', event => {
-    if (event.pointerType !== 'touch' || draft || event.target.closest('a')) return
-    if (performance.now() - lastTap < 320) {
-      startEdit(note)
-      lastTap = 0
-    } else {
-      lastTap = performance.now()
-    }
-  })
-  card.addEventListener('keydown', event => {
-    if (event.target !== card || event.key !== 'Enter') return
-    if (draft) connectTo(note.id)
-    else startEdit(note)
-  })
-  card.querySelector('.note-bar').addEventListener('pointerdown', event => {
-    if (event.target.closest('button') || draft || event.button !== 0) return
-    finishEdit()
-    selectNote(note.id)
-    beginDrag(event, note)
-  })
-  card.querySelector('.edit').addEventListener('click', () => startEdit(note))
-  card.querySelector('.done').addEventListener('click', () => { finishEdit(); card.focus() })
-  card.querySelector('.remove').addEventListener('click', () => removeNote(note.id))
+  card.innerHTML = '<header class="note-bar"><h1></h1><button type="button" class="icon-button connect" aria-label="Draw connection from this note" title="Draw connection from this note">' +
+    icon('link') + '</button></header><p class="note-description" hidden></p>'
   card.querySelector('.connect').addEventListener('click', () => {
     if (draft) connectTo(note.id)
     else startConnection(note.id)
   })
   noteElements.set(note.id, card)
+  moveCard(card, note)
+  updateCard(note)
   noteLayer.append(card)
   resizeNotes.observe(card)
 }
 
-function selectNote(id) {
-  selectedNote = id
-  if (selectedEdge !== null) {
-    selectedEdge = activeBend = insertion = null
-    renderEdges()
+function renderDetails(note) {
+  $('property-id').textContent = note.id
+  const labels = new Map(board.notes.map(item => [item.id, noteLabel(item)]))
+  for (const [element, own, other] of [['incoming', 'destination', 'source'], ['outgoing', 'source', 'destination']]) {
+    const box = $(element)
+    const related = board.edges.filter(edge => edge[own] === note.id)
+    box.replaceChildren()
+    if (!related.length) {
+      box.textContent = 'None'
+      continue
+    }
+    const list = document.createElement('ul')
+    for (const edge of related) {
+      const item = document.createElement('li')
+      item.textContent = labels.get(edge[other])
+      list.append(item)
+    }
+    box.append(list)
   }
-  refreshControls()
 }
 
-function startEdit(note) {
-  if (editor?.note === note) return
-  finishEdit()
-  cancelConnection()
-  selectNote(note.id)
-  const card = noteElements.get(note.id)
-  const body = card.querySelector('.note-text')
-  const input = document.createElement('textarea')
-  input.className = 'markdown-input'
-  input.value = note.text
-  input.placeholder = '# Note title\nWrite in Markdown…'
-  input.setAttribute('aria-label', 'Note Markdown')
-  input.spellcheck = true
-  editor = { note, input, previous: structuredClone(board), changed: false }
-  body.hidden = true
-  card.classList.add('editing')
-  card.append(input)
-  function sizeEditor() {
-    input.style.height = 'auto'
-    input.style.height = `${input.scrollHeight + 2}px`
+function showPreview(show) {
+  previewing = show
+  $('note-body').hidden = show
+  $('body-preview').hidden = !show
+  $('toggle-preview').textContent = show ? 'Edit Markdown' : 'Preview'
+  $('toggle-preview').setAttribute('aria-pressed', String(show))
+  if (show && boundNote) {
+    $('body-preview').innerHTML = boundNote.text.trim() ? markdown.parse(boundNote.text) : '<p class="placeholder">Empty note</p>'
   }
-  input.addEventListener('input', () => {
-    note.text = input.value
-    editor.changed = note.text !== editor.previous.notes.find(item => item.id === note.id).text
-    board.example = editor.previous.example && !editor.changed
-    sizeEditor()
-    saveBoard()
-    refreshControls()
-  })
-  sizeEditor()
-  revealEditor(card)
-  input.focus({ preventScroll: true })
-  input.setSelectionRange(input.value.length, input.value.length)
 }
 
-function revealEditor(card) {
-  const bounds = canvas.getBoundingClientRect()
-  if (view.scale < .75) {
-    const cardRect = card.getBoundingClientRect()
-    zoomAt(1, cardRect.left - bounds.left + cardRect.width / 2, cardRect.top - bounds.top)
-  }
-  const rect = card.getBoundingClientRect()
-  const gutter = 12
-  if (rect.left < bounds.left + gutter) view.x += bounds.left + gutter - rect.left
-  else if (rect.right > bounds.right - gutter) view.x -= rect.right - bounds.right + gutter
-  if (rect.top < bounds.top + gutter) view.y += bounds.top + gutter - rect.top
-  else if (rect.bottom > bounds.bottom - 72) view.y -= Math.min(rect.top - bounds.top - gutter, rect.bottom - bounds.bottom + 72)
-  applyView()
+function clearDockDelay() {
+  clearTimeout(dockTimer)
+  deferredDockId = null
+}
+
+function deferDockUnderPointer(event, id) {
+  const bounds = inspector.getBoundingClientRect()
+  if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) return
+  // Keep the original card under the second click when the dock would cover it.
+  deferredDockId = id
+  inspector.hidden = true
+  dockTimer = setTimeout(() => { clearDockDelay(); syncInspector() }, 500)
+}
+
+function syncInspector() {
+  const note = draft || (drag?.mode === 'marquee' && drag.moved) ? null : singleNote()
+  inspector.hidden = !note || note.id === deferredDockId
+  if (boundNote === note) return
+  boundNote = note
+  showPreview(false)
+  if (!note) return
+  $('note-title').value = note.title
+  $('note-description').value = note.description
+  $('note-body').value = note.text
+  $('note-details').open = false
+  inspector.querySelector('.property-content').scrollTop = 0
+  renderDetails(note)
 }
 
 function finishEdit() {
-  if (!editor) return
-  const { note, input, previous, changed } = editor
-  editor = null
-  if (changed) checkpoint(previous)
-  const card = noteElements.get(note.id)
-  const body = card.querySelector('.note-text')
-  input.remove()
-  card.classList.remove('editing')
-  card.setAttribute('aria-label', noteLabel(note))
-  writePreview(note, body)
-  body.hidden = false
-  saveBoard()
-  refreshControls()
-  renderEdges()
-}
-
-function startConnection(source = null) {
-  finishEdit()
-  draft = { source, bends: [], cursor: null }
-  selectNote(source)
-  renderDraft()
-}
-
-function cancelConnection() {
-  if (!draft) return
-  draft = null
-  renderDraft()
-  refreshControls()
-}
-
-function connectTo(destination) {
-  if (!draft.source) {
-    draft.source = destination
-    selectNote(destination)
-    return
+  if (!editBefore) return
+  const before = editBefore
+  editBefore = null
+  const original = before.notes.find(item => item.id === boundNote?.id)
+  if (original && ['title', 'description', 'text'].some(field => boundNote[field] !== original[field])) checkpoint(before)
+  else {
+    board.example = before.example
+    saveBoard()
   }
-  const { source, bends } = draft
-  if (source === destination || board.edges.some(edge => edge.source === source && edge.destination === destination)) return
-  cancelConnection()
-  commit(() => {
-    board.edges.push(newEdge(source, destination, bends))
-    board.example = false
-  })
-  openEdge(board.edges.length - 1)
 }
 
-function removeNote(id) {
-  finishEdit()
-  activeBend = insertion = null
-  selectedNote = selectedEdge = draft = null
-  commit(() => {
-    board.notes = board.notes.filter(note => note.id !== id)
-    board.edges = board.edges.filter(edge => edge.source !== id && edge.destination !== id)
+for (const [control, field] of [['note-title', 'title'], ['note-description', 'description'], ['note-body', 'text']]) {
+  $(control).addEventListener('input', event => {
+    if (!boundNote) return
+    editBefore ??= structuredClone(board)
+    boundNote[field] = event.target.value
     board.example = false
+    if (field !== 'text') {
+      updateCard(boundNote)
+      if (field === 'title') updateEdgeLabels()
+    }
+    saveBoard()
+    refreshControls()
   })
-  resizeNotes.unobserve(noteElements.get(id))
-  noteElements.get(id).remove()
-  noteElements.delete(id)
-  renderEdges()
-  canvas.focus({ preventScroll: true })
 }
+$('toggle-preview').addEventListener('click', () => showPreview(!previewing))
+$('delete-note').addEventListener('click', deleteSelection)
+
+function placeWindow(left, top, width, height) {
+  const stage = $('studio').getBoundingClientRect()
+  const area = canvas.getBoundingClientRect()
+  const inset = Math.min(8, area.width / 8, area.height / 8)
+  const x = area.left - stage.left + inset
+  const y = area.top - stage.top + inset
+  const w = Math.max(1, area.width - 2 * inset)
+  const h = Math.max(1, area.height - 2 * inset)
+  width = clamp(width, Math.min(280, w), w)
+  height = clamp(height, Math.min(225, h), h)
+  Object.assign(inspector.style, {
+    left: clamp(left, x, x + w - width) + 'px', top: clamp(top, y, y + h - height) + 'px',
+    width: width + 'px', height: height + 'px',
+  })
+}
+
+function setFloating(next) {
+  if (floating === next) return
+  floating = next
+  inspector.classList.toggle('floating', next)
+  const control = $('toggle-dock')
+  const label = next ? 'Dock editor to the right' : 'Open floating editor'
+  control.setAttribute('aria-label', label)
+  control.title = label
+  control.innerHTML = icon(next ? 'dock' : 'undock')
+  $('inspector-heading').textContent = next ? 'Note editor' : 'Note properties'
+  windowDrag = null
+  if (next) {
+    const bounds = canvas.getBoundingClientRect()
+    const width = Math.min(560, bounds.width - 24)
+    const height = Math.min(520, bounds.height - 24)
+    placeWindow(canvas.offsetLeft + (bounds.width - width) / 2, canvas.offsetTop + (bounds.height - height) / 2, width, height)
+  } else {
+    for (const prop of ['left', 'top', 'width', 'height']) inspector.style.removeProperty(prop)
+  }
+}
+
+function openEditor(note) {
+  if (draft) return
+  clearDockDelay()
+  setSelection([note.id])
+  syncInspector()
+  setFloating(true)
+  showPreview(false)
+  $('note-body').focus({ preventScroll: true })
+}
+
+$('toggle-dock').addEventListener('click', () => setFloating(!floating))
+$('close-inspector').addEventListener('click', () => {
+  const card = boundNote && noteElements.get(boundNote.id)
+  setSelection()
+  const focusTarget = card ?? canvas
+  focusTarget.focus({ preventScroll: true })
+})
+
+function startWindowDrag(event, resize) {
+  if (!floating || event.button !== 0 || (!resize && event.target.closest('button'))) return
+  const grip = event.currentTarget
+  windowDrag = { id: event.pointerId, resize, x: event.clientX, y: event.clientY,
+    left: inspector.offsetLeft, top: inspector.offsetTop, width: inspector.offsetWidth, height: inspector.offsetHeight }
+  grip.setPointerCapture(event.pointerId)
+  event.preventDefault()
+}
+$('inspector-bar').addEventListener('pointerdown', event => startWindowDrag(event, false))
+$('resize-inspector').addEventListener('pointerdown', event => startWindowDrag(event, true))
+inspector.addEventListener('pointermove', event => {
+  if (windowDrag?.id !== event.pointerId) return
+  const { resize, left, top, width, height, x, y } = windowDrag
+  const dx = event.clientX - x
+  const dy = event.clientY - y
+  if (resize) placeWindow(left, top, width + dx, height + dy)
+  else placeWindow(left + dx, top + dy, width, height)
+})
+inspector.addEventListener('lostpointercapture', () => { windowDrag = null })
+$('resize-inspector').addEventListener('keydown', event => {
+  const deltas = { ArrowRight: [16, 0], ArrowLeft: [-16, 0], ArrowDown: [0, 16], ArrowUp: [0, -16] }
+  if (!Object.hasOwn(deltas, event.key)) return
+  event.preventDefault()
+  const [dx, dy] = deltas[event.key]
+  placeWindow(inspector.offsetLeft, inspector.offsetTop, inspector.offsetWidth + dx, inspector.offsetHeight + dy)
+})
+new ResizeObserver(() => {
+  if (floating) placeWindow(inspector.offsetLeft, inspector.offsetTop, inspector.offsetWidth, inspector.offsetHeight)
+}).observe(canvas)
 
 function createNote(point) {
-  finishEdit()
   cancelConnection()
-  const id = globalThis.crypto?.randomUUID?.() ?? `note-${Date.now()}-${Math.random().toString(36).slice(2)}`
-  const note = { id, x: point.x, y: point.y, text: '', tone: 'default' }
+  const note = { id: newBoardId(), x: point.x, y: point.y, text: '', title: '', description: '', tone: 'default' }
   commit(() => { board.notes.push(note); board.example = false })
   renderNote(note)
-  startEdit(note)
+  setSelection([note.id])
+  $('note-title').focus({ preventScroll: true })
 }
 
 function newCenteredNote() {
   const point = toWorld(canvas.clientWidth / 2, canvas.clientHeight / 2)
-  const offset = board.notes.some(note => Math.abs(note.x - point.x + 139) < 70 && Math.abs(note.y - point.y + 65) < 100) ? 28 : 0
-  createNote({ x: point.x - 139 + offset, y: point.y - 65 + offset })
+  const x = point.x - 139
+  const y = point.y - 26
+  const offset = board.notes.some(note => Math.abs(note.x - x) < 70 && Math.abs(note.y - y) < 50) ? 28 : 0
+  createNote({ x: x + offset, y: y + offset })
 }
 
 function moveCard(card, note) {
@@ -961,20 +1205,6 @@ function renderDraft() {
   edgeLayer.append(preview)
 }
 
-function openEdge(index, point = null, keyboard = false) {
-  if (draft) return
-  finishEdit()
-  selectedNote = null
-  selectedEdge = index
-  const edge = board.edges[index]
-  activeBend = edge.bends.length ? edge.bends.length - 1 : null
-  const route = routeFor(edge)
-  insertion = point ? nearestInsertion(route.segments, point) : null
-  refreshControls()
-  renderEdges()
-  if (keyboard) $('add-bend').focus({ preventScroll: true })
-}
-
 function routeFor(edge) {
   const source = board.notes.find(note => note.id === edge.source)
   const destination = board.notes.find(note => note.id === edge.destination)
@@ -986,9 +1216,49 @@ function positionHandle(handle, point) {
   handle.style.top = `${point.y}px`
 }
 
-function renderHandles(edge, route) {
+function startConnection(source = null) {
+  finishEdit()
+  setFloating(false)
+  draft = { source, bends: [], cursor: null }
+  setSelection(source ? [source] : [])
+  renderDraft()
+  refreshControls()
+}
+
+function cancelConnection() {
+  if (!draft) return
+  draft = null
+  renderDraft()
+  refreshControls()
+}
+
+function connectTo(destination) {
+  if (!draft.source) {
+    draft.source = destination
+    setSelection([destination])
+    refreshControls()
+    return
+  }
+  const { source, bends } = draft
+  if (source === destination || board.edges.some(edge => edge.source === source && edge.destination === destination)) return
+  const edge = newEdge(source, destination, bends)
+  draft = null
+  commit(() => { board.edges.push(edge); board.example = false })
+  renderEdges()
+  openEdge(edge)
+}
+
+function openEdge(edge, point = null) {
+  setSelection([], [edge])
+  activeBend = edge.bends.length ? edge.bends.length - 1 : null
+  insertion = point ? nearestInsertion(routeFor(edge).segments, point) : null
+  refreshControls()
+}
+
+function renderHandles(edge) {
   edgeHandles.hidden = !edge
   if (!edge) return
+  const route = routeFor(edge)
   const points = [route.start, ...edge.bends, route.end]
   if (edgeHandles.childElementCount !== points.length) edgeHandles.replaceChildren()
   points.forEach((point, index) => {
@@ -998,18 +1268,6 @@ function renderHandles(edge, route) {
     if (!handle) {
       handle = document.createElement('button')
       handle.type = 'button'
-      handle.addEventListener('pointerdown', event => {
-        if (event.button !== 0 || drag) return
-        const part = handle.dataset.endpoint || Number(handle.dataset.bend)
-        selectBend(typeof part === 'number' ? part : null)
-        const edge = board.edges[selectedEdge]
-        const noteId = part === 'start' ? edge.source : edge.destination
-        const note = typeof part === 'string' ? board.notes.find(item => item.id === noteId) : null
-        beginDrag(event)
-        drag.connection = { edge, part, note, origin: { x: parseFloat(handle.style.left), y: parseFloat(handle.style.top) } }
-        canvas.setPointerCapture(event.pointerId)
-      })
-      handle.addEventListener('click', () => selectBend(handle.dataset.endpoint ? null : Number(handle.dataset.bend)))
       edgeHandles.append(handle)
     }
     handle.className = 'edge-handle'
@@ -1017,56 +1275,70 @@ function renderHandles(edge, route) {
     handle.classList.toggle('active', !endpoint && bend === activeBend)
     handle.dataset.endpoint = endpoint ?? ''
     handle.dataset.bend = bend
-    handle.setAttribute('aria-label', endpoint ? `Move ${endpoint} point` : `Bend point ${bend + 1}`)
-    handle.title = endpoint ? `Drag to move the ${endpoint} along its note` : 'Drag to reshape the curve'
+    handle.setAttribute('aria-label', endpoint ? 'Move ' + endpoint + ' point' : 'Bend point ' + (bend + 1))
+    handle.title = endpoint ? 'Drag the endpoint along its note' : 'Drag to reshape the curve'
     positionHandle(handle, point)
   })
 }
 
-function selectBend(index) {
-  activeBend = index
-  if (index !== null) insertion = { index: index + 1, t: .5 }
+function chooseHandle(handle) {
+  const endpoint = handle.dataset.endpoint
+  activeBend = endpoint ? null : Number(handle.dataset.bend)
+  if (activeBend !== null) insertion = { index: activeBend + 1, t: .5 }
   refreshControls()
-  edgeHandles.querySelectorAll('.edge-handle').forEach(handle => {
-    handle.classList.toggle('active', !handle.dataset.endpoint && Number(handle.dataset.bend) === activeBend)
-  })
+}
+
+function paintEdgeSelection() {
+  for (const [edge, element] of edgeElements) {
+    const selected = selectedEdges.has(edge)
+    element.classList.toggle('selected', selected)
+    element.setAttribute('aria-pressed', String(selected))
+    element.lastElementChild.setAttribute('marker-end', selected ? 'url(#arrow-active)' : 'url(#arrow)')
+  }
+  renderHandles(draft || (drag?.mode === 'marquee' && drag.moved) ? null : singleEdge())
+}
+
+function updateEdgeLabels() {
+  const names = new Map(board.notes.map(note => [note.id, noteLabel(note)]))
+  for (const [edge, element] of edgeElements) {
+    element.setAttribute('aria-label', 'Connection from ' + names.get(edge.source) + ' to ' + names.get(edge.destination))
+  }
 }
 
 function renderEdges() {
+  if (!board) return
   const svgNS = edgeLayer.namespaceURI
   const boxes = new Map(board.notes.map(note => [note.id, noteBox(note)]))
-  edgeLayer.innerHTML = `<defs>
-    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L8 4.5L1 8" fill="none" stroke="#828092" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
-    <marker id="arrow-active" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L8 4.5L1 8" fill="none" stroke="#f8ad95" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
-  </defs>`
-  let selectedRoute = null
-  for (const [index, connection] of board.edges.entries()) {
-    const { source, destination } = connection
-    if (!boxes.has(source) || !boxes.has(destination)) continue
-    const route = edgeRoute(connection, boxes.get(source), boxes.get(destination))
-    const edge = document.createElementNS(svgNS, 'g')
-    const selected = index === selectedEdge
-    edge.setAttribute('class', selected ? 'edge-control selected' : 'edge-control')
-    edge.setAttribute('role', 'button')
-    edge.setAttribute('tabindex', '0')
-    const sourceNote = board.notes.find(note => note.id === source)
-    const targetNote = board.notes.find(note => note.id === destination)
-    edge.setAttribute('aria-label', `Connection from ${noteLabel(sourceNote)} to ${noteLabel(targetNote)}`)
-    edge.innerHTML = `<path class="edge-hit" d="${route.path}"/><path class="edge-line" d="${route.path}" marker-end="url(#${selected ? 'arrow-active' : 'arrow'})"/>`
-    edge.addEventListener('click', event => {
-      const point = canvasPoint(event)
-      openEdge(index, toWorld(point.x, point.y))
-    })
-    edge.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault()
-        openEdge(index, null, true)
-      }
-    })
-    edgeLayer.append(edge)
-    if (selected) selectedRoute = route
+  if (!edgeLayer.querySelector('defs')) {
+    edgeLayer.innerHTML = '<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L8 4.5L1 8" fill="none" stroke="#828092" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>'
+    const active = $('arrow').cloneNode(true)
+    active.id = 'arrow-active'
+    active.firstElementChild.setAttribute('stroke', '#f8ad95')
+    $('arrow').after(active)
   }
-  renderHandles(selectedRoute ? board.edges[selectedEdge] : null, selectedRoute)
+  const present = new Set(board.edges)
+  for (const [edge, element] of edgeElements) {
+    if (present.has(edge)) continue
+    element.remove()
+    edgeElements.delete(edge)
+  }
+  for (const [index, edge] of board.edges.entries()) {
+    let element = edgeElements.get(edge)
+    if (!element) {
+      element = document.createElementNS(svgNS, 'g')
+      element.setAttribute('class', 'edge-control')
+      element.setAttribute('role', 'button')
+      element.setAttribute('tabindex', '0')
+      element.innerHTML = '<path class="edge-hit"/><path class="edge-line"/>'
+      edgeElements.set(edge, element)
+      edgeLayer.append(element)
+    }
+    element.dataset.edge = index
+    const route = edgeRoute(edge, boxes.get(edge.source), boxes.get(edge.destination))
+    for (const path of element.children) path.setAttribute('d', route.path)
+  }
+  updateEdgeLabels()
+  paintEdgeSelection()
   renderDraft()
 }
 
@@ -1121,172 +1393,279 @@ function fitView() {
   applyView()
 }
 
-function beginDrag(event, note = null) {
-  drag = {
-    id: event.pointerId, note, moved: false,
-    startX: event.clientX, startY: event.clientY,
-    x: note?.x ?? view.x, y: note?.y ?? view.y,
-  }
-}
-
 function isBackground(event) {
   return !event.target.closest('.note, .edge-control, button, .panel, .hint, input, textarea, a')
 }
 
+function rectangle(a, b) {
+  return { left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: Math.min(a.y, b.y), bottom: Math.max(a.y, b.y) }
+}
+
+function overlaps(a, b) {
+  return a.left <= b.right && a.right >= b.left && a.top <= b.bottom && a.bottom >= b.top
+}
+
+const middle = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+function curveHitsRect({ a, b, c1, c2 }, box, tolerance, depth = 0) {
+  const bounds = {
+    left: Math.min(a.x, b.x, c1.x, c2.x), right: Math.max(a.x, b.x, c1.x, c2.x),
+    top: Math.min(a.y, b.y, c1.y, c2.y), bottom: Math.max(a.y, b.y, c1.y, c2.y),
+  }
+  if (!overlaps(bounds, box)) return false
+  const inside = point => point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom
+  if (inside(a) || inside(b)) return true
+  if (depth >= 24 || Math.max(bounds.right - bounds.left, bounds.bottom - bounds.top) <= tolerance) return true
+  const p = middle(a, c1), q = middle(c1, c2), r = middle(c2, b)
+  const s = middle(p, q), t = middle(q, r), centerPoint = middle(s, t)
+  return curveHitsRect({ a, c1: p, c2: s, b: centerPoint }, box, tolerance, depth + 1) ||
+    curveHitsRect({ a: centerPoint, c1: t, c2: r, b }, box, tolerance, depth + 1)
+}
+
+function updateMarquee(point) {
+  const start = drag.start
+  const frame = rectangle(start, point)
+  marquee.hidden = false
+  Object.assign(marquee.style, { left: frame.left + 'px', top: frame.top + 'px',
+    width: (frame.right - frame.left) + 'px', height: (frame.bottom - frame.top) + 'px' })
+  const area = rectangle(toWorld(start.x, start.y), toWorld(point.x, point.y))
+  const ids = drag.boxes.filter(note => overlaps(note, area)).map(note => note.id)
+  const edges = drag.routes.filter(route => route.segments.some(segment => curveHitsRect(segment, area, .5 / view.scale))).map(route => route.edge)
+  setSelection(ids, edges)
+}
+
+function groupOrigins() {
+  const notes = board.notes.filter(note => selectedNotes.has(note.id)).map(note => ({ note, x: note.x, y: note.y }))
+  const edges = []
+  for (const edge of board.edges) {
+    const internal = selectedNotes.has(edge.source) && selectedNotes.has(edge.destination)
+    if (!selectedEdges.has(edge) && !internal) continue
+    let bends = edge.bends
+    if (!internal && !bends.length) {
+      const { segments } = routeFor(edge)
+      const grab = edge === drag.edge ? nearestInsertion(segments, toWorld(drag.start.x, drag.start.y)) : null
+      bends = [cubicPoint(segments[grab?.index ?? 0], grab?.t ?? .5)]
+    }
+    if (bends.length) edges.push({ edge, bends })
+  }
+  return { notes, edges }
+}
+
+function startMovement() {
+  drag.moved = true
+  canvas.setPointerCapture(drag.id)
+  canvas.classList.add('dragging')
+  if (drag.mode === 'group' || drag.mode === 'handle') drag.before = structuredClone(board)
+  if (drag.mode === 'group') drag.origins = groupOrigins()
+  if (drag.mode === 'marquee') {
+    drag.boxes = board.notes.map(note => {
+      const { x, y, width, height } = noteBox(note)
+      return { id: note.id, left: x, right: x + width, top: y, bottom: y + height }
+    })
+    drag.routes = board.edges.map(edge => ({ edge, segments: routeFor(edge).segments }))
+    refreshControls()
+  }
+}
+
+function moveGroup(dx, dy) {
+  for (const { note, x, y } of drag.origins.notes) {
+    note.x = x + dx
+    note.y = y + dy
+    moveCard(noteElements.get(note.id), note)
+  }
+  for (const { edge, bends } of drag.origins.edges) {
+    edge.bends = bends.map(point => ({ x: point.x + dx, y: point.y + dy }))
+  }
+  renderEdges()
+}
+
+function cancelDrag() {
+  if (!drag) return
+  const previous = drag
+  drag = null
+  marquee.hidden = true
+  canvas.classList.remove('dragging')
+  if (previous.before) {
+    const indexes = board.edges.flatMap((edge, index) => selectedEdges.has(edge) ? [index] : [])
+    board = previous.before
+    currentEntry().board = board
+    selectedEdges.clear()
+    for (const index of indexes) selectedEdges.add(board.edges[index])
+    renderNotes()
+  } else if (previous.mode === 'marquee') {
+    setSelection(previous.noteIds, previous.edges)
+  }
+  refreshControls()
+}
+
 canvas.addEventListener('pointerdown', event => {
-  if (drag?.connection || !isBackground(event) || (event.button !== 0 && event.button !== 1)) return
-  finishEdit()
+  if (event.button !== 0 && event.button !== 1) return
+  const target = event.target
+  const handle = target.closest('.edge-handle')
+  if (!handle && target.closest('button, .panel, .hint, input, textarea, a')) return
+  const start = canvasPoint(event)
   if (event.pointerType === 'touch') {
-    gesture.set(event.pointerId, canvasPoint(event))
-    canvas.setPointerCapture(event.pointerId)
-    if (gesture.size === 2) {
+    gesture.set(event.pointerId, start)
+    if (gesture.size >= 2) {
+      cancelDrag()
       const [a, b] = gesture.values()
       pinch = { distance: Math.hypot(b.x - a.x, b.y - a.y), scale: view.scale, point: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) }
-      drag = null
+      for (const id of gesture.keys()) canvas.setPointerCapture(id)
       lastTouch = null
+      return
     }
-    if (gesture.size > 1) return
   }
-  if (event.button === 1) event.preventDefault()
-  beginDrag(event)
+  if (drag) return
+  finishEdit()
+  target.setPointerCapture(event.pointerId)
+  const card = target.closest('.note')
+  const edgeElement = target.closest('.edge-control')
+  const edge = edgeElement ? board.edges[Number(edgeElement.dataset.edge)] : null
+  const base = { id: event.pointerId, start, x: event.clientX, y: event.clientY, moved: false }
+  if (event.button === 1) {
+    event.preventDefault()
+    drag = { ...base, mode: 'pan', view: { ...view } }
+    return
+  }
+  if (handle && !draft) {
+    chooseHandle(handle)
+    const endpoint = handle.dataset.endpoint
+    const active = singleEdge()
+    const id = endpoint === 'start' ? active.source : active.destination
+    drag = { ...base, mode: 'handle', edge: active, endpoint, bend: Number(handle.dataset.bend),
+      note: board.notes.find(item => item.id === id), origin: { x: parseFloat(handle.style.left), y: parseFloat(handle.style.top) } }
+    return
+  }
+  if (draft) {
+    drag = { ...base, mode: card ? 'connect' : 'pan', noteId: card?.dataset.id, view: { ...view } }
+    return
+  }
+  if (card || edge) {
+    const noteId = card?.dataset.id
+    if (card && !selectedNotes.has(noteId)) {
+      const opening = inspector.hidden || floating
+      setSelection([noteId])
+      if (opening) deferDockUnderPointer(event, noteId)
+    }
+    if (edge && !selectedEdges.has(edge)) openEdge(edge, toWorld(start.x, start.y))
+    drag = { ...base, mode: 'group', noteId, edge }
+    const focusTarget = card ?? edgeElement
+    focusTarget.focus({ preventScroll: true })
+    return
+  }
+  if (!isBackground(event)) return
+  canvas.focus({ preventScroll: true })
+  if (event.ctrlKey || event.metaKey) {
+    event.preventDefault()
+    drag = { ...base, mode: 'marquee', noteIds: [...selectedNotes], edges: [...selectedEdges] }
+  } else drag = { ...base, mode: 'pan', view: { ...view } }
 })
 
 canvas.addEventListener('pointermove', event => {
-  if (gesture.has(event.pointerId)) gesture.set(event.pointerId, canvasPoint(event))
+  const point = canvasPoint(event)
+  if (gesture.has(event.pointerId)) gesture.set(event.pointerId, point)
   if (pinch && gesture.size >= 2) {
     const [a, b] = gesture.values()
-    view.scale = Math.min(2.2, Math.max(.18, pinch.scale * Math.hypot(b.x - a.x, b.y - a.y) / Math.max(pinch.distance, 1)))
+    view.scale = clamp(pinch.scale * Math.hypot(b.x - a.x, b.y - a.y) / Math.max(pinch.distance, 1), .18, 2.2)
     view.x = (a.x + b.x) / 2 - pinch.point.x * view.scale
     view.y = (a.y + b.y) / 2 - pinch.point.y * view.scale
     applyView()
     return
   }
   if (!drag && draft?.source && event.pointerType !== 'touch') {
-    const point = canvasPoint(event)
     draft.cursor = toWorld(point.x, point.y)
     renderDraft()
   }
-  if (!drag || drag.id !== event.pointerId) return
-  const dx = event.clientX - drag.startX
-  const dy = event.clientY - drag.startY
-  if (!drag.moved && Math.hypot(dx, dy) < 4) return
+  if (drag?.id !== event.pointerId) return
+  const dx = event.clientX - drag.x, dy = event.clientY - drag.y
   if (!drag.moved) {
-    canvas.setPointerCapture(event.pointerId)
-    canvas.classList.add('dragging')
-    drag.moved = true
-    if (drag.note || drag.connection) drag.previous = structuredClone(board)
+    if (Math.hypot(dx, dy) < 4) return
+    startMovement()
   }
-  if (drag.connection) {
-    const { edge, part, note, origin } = drag.connection
-    const point = { x: origin.x + dx / view.scale, y: origin.y + dy / view.scale }
-    if (note) edge[part] = closestAnchor(noteBox(note), point)
-    else edge.bends[part] = point
+  if (drag.mode === 'marquee') updateMarquee(point)
+  else if (drag.mode === 'group') moveGroup(dx / view.scale, dy / view.scale)
+  else if (drag.mode === 'handle') {
+    const next = { x: drag.origin.x + dx / view.scale, y: drag.origin.y + dy / view.scale }
+    if (drag.endpoint) drag.edge[drag.endpoint] = closestAnchor(noteBox(drag.note), next)
+    else drag.edge.bends[drag.bend] = next
     renderEdges()
-  } else if (drag.note) {
-    drag.note.x = drag.x + dx / view.scale
-    drag.note.y = drag.y + dy / view.scale
-    moveCard(noteElements.get(drag.note.id), drag.note)
-    renderEdges()
-  } else {
-    view.x = drag.x + dx
-    view.y = drag.y + dy
+  } else if (drag.mode === 'pan') {
+    view.x = drag.view.x + dx
+    view.y = drag.view.y + dy
     applyView()
   }
 })
 
+function touchTap(noteId, point) {
+  const now = performance.now()
+  if (lastTouch && lastTouch.noteId === noteId && now - lastTouch.time < 320 &&
+      Math.hypot(point.x - lastTouch.x, point.y - lastTouch.y) < 30) {
+    lastTouch = null
+    if (noteId) openEditor(board.notes.find(note => note.id === noteId))
+    else createNote(toWorld(point.x, point.y))
+  } else lastTouch = { ...point, time: now, noteId }
+}
+
 function endDrag(event) {
   gesture.delete(event.pointerId)
   if (gesture.size < 2) pinch = null
-  if (!drag || drag.id !== event.pointerId) return
-  if (drag.moved) {
-    if (drag.note || drag.connection) {
-      checkpoint(drag.previous)
+  if (drag?.id !== event.pointerId) return
+  if (event.type !== 'pointerup') { cancelDrag(); return }
+  const ended = drag
+  const point = canvasPoint(event)
+  if (ended.moved && ended.mode === 'marquee') updateMarquee(point)
+  drag = null
+  marquee.hidden = true
+  canvas.classList.remove('dragging')
+  if (ended.moved) {
+    lastTouch = null
+    if (ended.before) {
+      checkpoint(ended.before)
       board.example = false
       saveBoard()
-      refreshControls()
     }
-  } else if (!drag.note && !drag.connection && event.type === 'pointerup') {
-    if (draft) {
-      if (draft.source && event.button === 0) {
-        const point = canvasPoint(event)
-        const bend = toWorld(point.x, point.y)
-        const previous = draft.bends.at(-1)
-        if (!previous || Math.hypot(previous.x - bend.x, previous.y - bend.y) > 8 / view.scale) {
-          draft.bends.push(bend)
-          draft.cursor = null
-          renderDraft()
-        }
+  } else if (event.button === 0) {
+    if (ended.mode === 'connect' && draft) connectTo(ended.noteId)
+    else if (ended.mode === 'pan' && draft?.source) {
+      const bend = toWorld(point.x, point.y)
+      const previous = draft.bends.at(-1)
+      if (!previous || Math.hypot(previous.x - bend.x, previous.y - bend.y) > 8 / view.scale) {
+        draft.bends.push(bend)
+        draft.cursor = null
+        renderDraft()
       }
-    } else {
-      selectNote(null)
-    }
-    if (!draft && event.pointerType === 'touch') {
-      const point = canvasPoint(event)
-      const now = performance.now()
-      if (lastTouch && now - lastTouch.time < 320 && Math.hypot(point.x - lastTouch.x, point.y - lastTouch.y) < 30) {
-        createNote(toWorld(point.x, point.y))
-        lastTouch = null
-      } else {
-        lastTouch = { ...point, time: now }
-      }
+    } else if (ended.mode === 'group') {
+      if (ended.noteId) {
+        setSelection([ended.noteId])
+        if (event.pointerType === 'touch') touchTap(ended.noteId, point)
+      } else openEdge(ended.edge, toWorld(point.x, point.y))
+    } else if (ended.mode === 'pan' && !draft) {
+      setSelection()
+      if (event.pointerType === 'touch') touchTap(null, point)
     }
   }
-  drag = null
-  canvas.classList.remove('dragging')
+  refreshControls()
 }
-
 canvas.addEventListener('pointerup', endDrag)
 canvas.addEventListener('pointercancel', endDrag)
-canvas.addEventListener('lostpointercapture', endDrag)
+canvas.addEventListener('lostpointercapture', event => {
+  if (event.target === canvas) endDrag(event)
+})
 canvas.addEventListener('dblclick', event => {
-  if (draft || !isBackground(event) || event.sourceCapabilities?.firesTouchEvents || event.pointerType === 'touch') return
-  const point = canvasPoint(event)
-  createNote(toWorld(point.x, point.y))
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || draft || event.sourceCapabilities?.firesTouchEvents || event.pointerType === 'touch') return
+  const card = event.target.closest('.note')
+  if (card && !event.target.closest('button')) openEditor(board.notes.find(note => note.id === card.dataset.id))
+  else if (isBackground(event)) {
+    const point = canvasPoint(event)
+    createNote(toWorld(point.x, point.y))
+  }
 })
 canvas.addEventListener('wheel', event => {
-  if (event.target.closest('textarea, pre')) return
   event.preventDefault()
+  if (drag) return
   const point = canvasPoint(event)
   zoomAt(view.scale * Math.exp(-event.deltaY * (event.deltaMode ? .035 : .0016)), point.x, point.y)
 }, { passive: false })
 
-canvas.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || event.target.closest('input, textarea, [contenteditable]') || event.isComposing) return
-  cancelConnection()
-  selectNote(null)
-  canvas.focus({ preventScroll: true })
-})
-
-const boardFile = $('board-file')
-const boardDialog = $('board-dialog')
-let pendingBoard = null
-$('import-board').addEventListener('click', () => boardFile.click())
-boardFile.addEventListener('change', async () => {
-  const file = boardFile.files[0]
-  boardFile.value = ''
-  if (!file) return
-  try {
-    pendingBoard = parseBoard(await file.text())
-    $('import-message').textContent = `Replace the current board with “${pendingBoard.title}” (${pendingBoard.notes.length} notes, ${pendingBoard.edges.length} connections)?`
-  } catch (error) {
-    pendingBoard = null
-    $('import-message').textContent = 'Could not import this board. ' + (error instanceof SyntaxError ? 'Invalid JSON.' : error.message)
-  }
-  $('replace-board').hidden = !pendingBoard
-  boardDialog.returnValue = ''
-  boardDialog.showModal()
-})
-boardDialog.querySelector('form').addEventListener('submit', event => {
-  const next = pendingBoard
-  pendingBoard = null
-  if (event.submitter?.value !== 'replace' || !next) return
-  finishEdit()
-  selectedNote = selectedEdge = activeBend = insertion = draft = null
-  commit(() => { board = next })
-  title.value = board.title
-  renderNotes()
-  fitView()
-})
 $('export-board').addEventListener('click', () => {
   const snapshot = exportBoard()
   const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }))
@@ -1302,7 +1681,7 @@ async function registerBoardTool() {
   try {
     await document.modelContext.registerTool({
       name: 'export_board',
-      description: 'Read the entire current Threadline board, including note text, positions and connections.',
+      description: 'Read the active Threadline workspace, including note titles, descriptions, Markdown, positions and connections.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, untrustedContentHint: true },
       execute(input) {
@@ -1315,16 +1694,105 @@ async function registerBoardTool() {
     console.warn('Threadline could not register export_board.')
   }
 }
-registerBoardTool()
+
+const boardFile = $('board-file')
+const boardDialog = $('board-dialog')
+let pendingBoard = null
+$('import-board').addEventListener('click', () => boardFile.click())
+boardFile.addEventListener('change', async () => {
+  const file = boardFile.files[0]
+  boardFile.value = ''
+  if (!file) return
+  const target = activeWorkspaceId
+  try {
+    const snapshot = parseBoard(await file.text())
+    if (target !== activeWorkspaceId) return
+    pendingBoard = snapshot
+    $('import-message').textContent = 'Replace the active workspace with “' + snapshot.title + '” (' + snapshot.notes.length + ' notes, ' + snapshot.edges.length + ' connections)?'
+  } catch (error) {
+    if (target !== activeWorkspaceId) return
+    pendingBoard = null
+    $('import-message').textContent = 'Could not import this board. ' + (error instanceof SyntaxError ? 'Invalid JSON.' : error.message)
+  }
+  $('replace-board').hidden = !pendingBoard
+  boardDialog.returnValue = ''
+  boardDialog.showModal()
+})
+boardDialog.querySelector('form').addEventListener('submit', event => {
+  const next = pendingBoard
+  if (event.submitter?.value !== 'replace' || !next) return
+  commit(() => {
+    clearInteraction()
+    board = next
+    title.value = board.title
+    renderNotes()
+  })
+  if (!sidebar.hidden) renderWorkspaceList()
+  fitView()
+})
+boardDialog.addEventListener('close', () => { pendingBoard = null })
+
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.isComposing || boardDialog.open) return
+  const target = event.target
+  if (event.key === 'Escape') {
+    if (!sidebar.hidden) { showWorkspaces(false); $('workspace-toggle').focus() }
+    else if (floating) { setFloating(false); $('toggle-dock').focus() }
+    else if (drag) cancelDrag()
+    else if (!target.closest('input, textarea, [contenteditable]')) {
+      cancelConnection()
+      setSelection()
+      canvas.focus({ preventScroll: true })
+    } else return
+    event.preventDefault()
+    return
+  }
+  if (target.closest('input, textarea, select, [contenteditable]') || drag) return
+  if (!canvas.contains(target) && target !== document.body) return
+  const card = target.closest('.note')
+  const edgeElement = target.closest('.edge-control')
+  if (event.key === 'Delete' && !draft && (selectedNotes.size || selectedEdges.size)) {
+    event.preventDefault()
+    deleteSelection()
+  } else if ((event.ctrlKey || event.metaKey) && !event.altKey && ['z', 'y'].includes(event.key.toLowerCase())) {
+    event.preventDefault()
+    restore(event.key.toLowerCase() === 'y' || event.shiftKey ? 'redo' : 'undo')
+  } else if (card && target === card && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault()
+    const note = board.notes.find(item => item.id === card.dataset.id)
+    if (draft) connectTo(note.id)
+    else if (event.key === 'Enter') openEditor(note)
+    else setSelection([note.id])
+  } else if (edgeElement && !draft && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault()
+    openEdge(board.edges[Number(edgeElement.dataset.edge)])
+  }
+})
+
+$('workspace-toggle').addEventListener('click', () => showWorkspaces(sidebar.hidden))
+$('close-workspaces').addEventListener('click', () => { showWorkspaces(false); $('workspace-toggle').focus() })
+$('add-workspace').addEventListener('click', () => {
+  const id = newBoardId()
+  workspaces.set(id, newEntry(emptyBoard()))
+  openWorkspace(id)
+  showWorkspaces(false)
+  title.focus()
+  title.select()
+})
 $('new-note').addEventListener('click', newCenteredNote)
 $('first-note').addEventListener('click', newCenteredNote)
 $('draw-connection').addEventListener('click', () => {
   if (draft) cancelConnection()
-  else startConnection(selectedNote)
+  else startConnection(singleNote()?.id ?? null)
 })
 $('cancel-connect').addEventListener('click', cancelConnection)
+edgeHandles.addEventListener('click', event => {
+  const handle = event.target.closest('.edge-handle')
+  if (handle && singleEdge()) chooseHandle(handle)
+})
 $('add-bend').addEventListener('click', () => {
-  const edge = board.edges[selectedEdge]
+  const edge = singleEdge()
+  if (!edge) return
   const { segments } = routeFor(edge)
   const { index, t } = insertion ?? { index: Math.floor((segments.length - 1) / 2), t: .5 }
   const bend = cubicPoint(segments[index], t)
@@ -1334,7 +1802,8 @@ $('add-bend').addEventListener('click', () => {
   renderEdges()
 })
 $('remove-bend').addEventListener('click', () => {
-  const edge = board.edges[selectedEdge]
+  const edge = singleEdge()
+  if (!edge || activeBend === null) return
   const remove = activeBend
   activeBend = edge.bends.length > 1 ? Math.min(remove, edge.bends.length - 2) : null
   insertion = { index: remove, t: .5 }
@@ -1342,48 +1811,69 @@ $('remove-bend').addEventListener('click', () => {
   renderEdges()
   if (activeBend === null) $('add-bend').focus()
 })
-$('remove-edge').addEventListener('click', () => {
-  const remove = selectedEdge
-  selectedEdge = activeBend = insertion = null
-  commit(() => { board.edges.splice(remove, 1); board.example = false })
-  renderEdges()
-  canvas.focus({ preventScroll: true })
-})
+$('remove-edge').addEventListener('click', deleteSelection)
 $('zoom-out').addEventListener('click', () => zoomAt(view.scale / 1.2))
 $('zoom-in').addEventListener('click', () => zoomAt(view.scale * 1.2))
 $('zoom-value').addEventListener('click', () => zoomAt(1))
 $('fit').addEventListener('click', fitView)
-$('undo').addEventListener('click', () => restore(undoStack, redoStack))
-$('redo').addEventListener('click', () => restore(redoStack, undoStack))
+$('undo').addEventListener('click', () => restore('undo'))
+$('redo').addEventListener('click', () => restore('redo'))
 $('clear-example').addEventListener('click', () => {
-  finishEdit()
-  activeBend = insertion = null
-  selectedNote = selectedEdge = draft = null
-  commit(() => { board.notes = []; board.edges = []; board.example = false })
-  renderNotes()
+  commit(() => {
+    board.notes = []
+    board.edges = []
+    board.example = false
+    clearInteraction()
+    renderNotes()
+  })
   fitView()
 })
+
 let previousTitle = null
-title.addEventListener('focus', () => { finishEdit(); previousTitle = structuredClone(board) })
+title.addEventListener('focus', () => { finishEdit(); previousTitle = board.title })
 title.addEventListener('input', () => { board.title = title.value; saveBoard() })
 title.addEventListener('blur', () => {
-  board.title = title.value.trim() || initial.title
+  board.title = title.value.trim() || 'Untitled workspace'
   title.value = board.title
-  if (previousTitle && previousTitle.title !== board.title) {
+  if (previousTitle !== null && previousTitle !== board.title) {
     const before = structuredClone(board)
-    before.title = previousTitle.title
+    before.title = previousTitle
     checkpoint(before)
   }
   previousTitle = null
   saveBoard()
+  const activeLabel = sidebar.querySelector('[aria-current="true"] span:last-child')
+  if (activeLabel) activeLabel.textContent = board.title
   refreshControls()
 })
+title.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.isComposing) canvas.focus({ preventScroll: true })
+})
 
-title.value = board.title
-renderNotes()
-refreshControls()
-fitView()
-saveBoard()
+// Each storage slot owns its history and may contain an imported board with any boardId.
+window.addEventListener('storage', event => {
+  const id = slotForKey(event.key)
+  if (!id || !event.newValue) return
+  try {
+    if (localStorage.getItem(event.key) !== event.newValue) return
+    const next = parseBoard(event.newValue)
+    const entry = workspaces.get(id)
+    if (entry && JSON.stringify(entry.board) === JSON.stringify(next)) return
+    workspaces.set(id, newEntry(next, true))
+    if (id === activeWorkspaceId) {
+      editBefore = previousTitle = null
+      clearInteraction()
+      board = next
+      title.value = board.title
+      renderNotes()
+      refreshControls()
+    }
+    if (!sidebar.hidden) renderWorkspaceList()
+  } catch { /* Preserve the current map when another tab sends an unreadable record. */ }
+})
+
+initializeWorkspaces()
+registerBoardTool()
 
 })()
 </script>
