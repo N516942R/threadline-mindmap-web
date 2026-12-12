@@ -180,6 +180,10 @@ class EditorTests(BrowserCase):
 
     def test_existing_v2_slot_and_webmcp_export(self):
         stored = self.snapshot()
+        stored["schemaVersion"] = 2
+        del stored["layers"], stored["lenses"]
+        for note in stored["notes"]:
+            del note["layerIds"]
         for edge in stored["edges"]:
             del edge["color"]
             del edge["id"]
@@ -189,6 +193,9 @@ class EditorTests(BrowserCase):
         })""")
         self.page.reload()
         upgraded = self.snapshot()
+        self.assertEqual(upgraded["schemaVersion"], 3)
+        self.assertEqual(upgraded["layers"], [])
+        self.assertTrue(all(not note["layerIds"] for note in upgraded["notes"]))
         self.assertTrue(all(edge["color"] and edge["id"] for edge in upgraded["edges"]))
         self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('threadline.board.v1'))"), upgraded)
         self.page.locator("#zoom-in").click()

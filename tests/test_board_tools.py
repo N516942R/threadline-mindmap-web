@@ -34,7 +34,7 @@ class BoardToolTests(BrowserCase):
     def test_scoped_reads_and_pagination(self):
         flags = self.page.evaluate("Object.fromEntries(Object.values(boardTools).map(t => [t.name, t.annotations.readOnlyHint]))")
         self.assertEqual(flags, {key: key != "apply_board_changes" for key in
-                         ["export_board", "get_board_context", "find_notes", "read_notes", "apply_board_changes"]})
+                         ["list_contexts", "export_board", "get_board_context", "find_notes", "read_notes", "apply_board_changes"]})
         self.page.locator('.note[data-id="a"] h1').click()
         context = self.call("get_board_context")
         self.assertEqual(context["selection"], [{"type": "note", "id": "a", "title": "Alpha"}])

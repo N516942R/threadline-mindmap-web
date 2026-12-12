@@ -234,12 +234,85 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
   #inspector:not(.floating) { right: 0; width: min(355px, calc(100% - 42px)); }
 }
 @media (max-width: 480px) { .property-content { padding: 14px; gap: 12px; } .side-head { height: 48px; } }
+
+.brand-group, .ctx-line, .layer-row, #contexts-toggle { display:flex; align-items:center; gap:8px; min-width:0; }
+.brand-group { gap:5px; }
+.brand-group .brand { margin-right:9px; }
+#contexts-toggle, .ctx-button, .detail-toggle, #lens-picker, #contexts select, #contexts input[type=search] {
+  background:#292a32; color:var(--text); border:1px solid #41424c; border-radius:7px; padding:7px 9px; font:inherit; font-size:.875rem;
+}
+#lens-picker, #contexts select { min-width:0; cursor:pointer; padding-right:4px; text-overflow:ellipsis; }
+#lens-picker { width:clamp(99px,10vw,168px); }
+#contexts-toggle:hover, #contexts-toggle[aria-expanded=true], .ctx-button:hover, .detail-toggle:hover, .detail-toggle[aria-expanded=true] {
+  color:#ffd0bc; background:#392d31; border-color:#79554d;
+}
+#contexts { flex:none; width:310px; border-right:1px solid var(--border); z-index:6; font-size:.9rem; }
+.context-scroll { overflow:auto; flex:1; scrollbar-width:thin; }
+.context-scroll section { padding:16px; border-bottom:1px solid var(--border); }
+.ctx-line { justify-content:space-between; }
+.ctx-line strong, .context-scroll strong, #layer-links { overflow-wrap:anywhere; }
+.ctx-line select { flex:1; }
+.context-scroll p, #context-help { font-size:.84rem; line-height:1.45; color:#bdbcc9; margin:9px 0; }
+#context-count { color:var(--accent); font-variant-numeric:tabular-nums; }
+#lens-actions { margin-top:10px; }
+#contexts input[type=search] { width:100%; margin:12px 0 6px; background:#191a20; }
+#contexts select.active { color:#ffd2c2; background:#382c30; border-color:#76554f; }
+#contexts .layer-row select { width:88px; padding-left:5px; }
+.layer-row { min-height:44px; gap:6px; padding:4px 0; }
+.layer-row input { width:17px; height:17px; flex:none; accent-color:var(--accent); margin:0 2px 0 0; cursor:pointer; }
+.layer-swatch { flex:none; width:9px; height:9px; border-radius:50%; }
+.layer-name { flex:1; min-width:0; background:none; border:none; font:inherit; color:inherit; text-align:left; padding:6px 0; overflow-wrap:anywhere; }
+button.layer-name:hover { color:var(--accent); }
+.layer-row small { color:var(--muted); font-variant-numeric:tabular-nums; }
+.layer-row .icon-button { flex:none; width:26px; height:32px; }
+#context-dialog { width:min(340px,92vw); margin:auto; padding:22px; background:var(--panel); color:var(--text); border:1px solid #484853; border-radius:14px; }
+#context-dialog::backdrop { background:#09091099; }
+#context-title { font-size:1.1rem; margin:0 0 18px; }
+#color-field { display:flex; align-items:center; gap:12px; margin:12px 0; }
+#context-delete { color:#ffada4; margin-right:auto; }
+#context-dialog .ctx-line { margin-top:18px; justify-content:flex-end; }
+#context-message { position:absolute; z-index:12; left:50%; transform:translateX(-50%); bottom:84px; background:#362d31; border:1px solid #915f52; padding:10px 16px; max-width:90%; width:max-content; border-radius:9px; font-size:.9rem; }
+.note .detail-toggle { flex:none; padding:4px 6px; min-height:28px; font-size:.82rem; display:flex; gap:4px; align-items:center; color:var(--accent); }
+.detail-toggle::before { content:'+'; }
+.detail-toggle[aria-expanded=true]::before { content:'−'; }
+.note-bar h1 { flex:1; }
+#no-matches { background:var(--panel); padding:12px 16px; border-radius:10px; }
+#layer-links { font-size:.875rem; }
+#layer-links .layer-row { justify-content:flex-start; min-height:34px; }
+#layer-links label { cursor:pointer; }
+#context-form input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+@media (max-width:1180px) {
+  .topbar .save-status, #contexts-toggle span { display:none; }
+  .topbar { gap:8px; padding-inline:14px; }
+  .header-actions { gap:10px; }
+}
+@media (max-width:990px) {
+  .brand > span:last-child { display:none; }
+  .brand-group .brand { margin-right:0; }
+  #contexts { position:absolute; inset:0 auto 0 0; width:min(310px,calc(100% - 32px)); box-shadow:0 6px 28px #0007; z-index:9; }
+}
+@media (max-width:760px) {
+  body .topbar { grid-template-columns:minmax(0,1fr) auto; gap:5px 12px; padding:8px 12px; }
+  .board-heading { grid-column:1; grid-row:2; justify-self:start; width:100%; }
+  .board-heading input, .topbar .board-heading input { width:100%; text-align:left; }
+  .header-actions { grid-column:2; grid-row:1 / 3; flex-direction:column-reverse; gap:6px; align-items:stretch; }
+  .file-actions button { padding:5px 7px; font-size:.875rem; }
+  #lens-picker { flex:1; max-width:180px; }
+  .brand-group .brand { padding-right:0; }
+  .layer-row input { width:20px; height:20px; }
+}
+
+
   </style>
   
 </head>
 <body>
   <header class="topbar">
-    <button class="brand" id="workspace-toggle" aria-label="Workspaces" aria-expanded="false" aria-controls="workspace-sidebar" title="Workspaces"><span class="brand-icon" data-icon="brand"></span><span>Threadline</span></button>
+    <div class="brand-group">
+      <button class="brand" id="workspace-toggle" aria-label="Workspaces" aria-expanded="false" aria-controls="workspace-sidebar" title="Workspaces"><span class="brand-icon" data-icon="brand"></span><span>Threadline</span></button>
+      <button id="contexts-toggle" aria-label="Context layers" aria-controls="contexts" aria-expanded="false" title="Context layers"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/></svg><span>Layers</span></button>
+      <select id="lens-picker" aria-label="Context lens" title="Context lens"></select>
+    </div>
     <div class="board-heading"><span data-icon="board"></span><input id="board-title" aria-label="Board name" maxlength="80" spellcheck="false"><span class="title-edit" data-icon="edit"></span></div>
     <div class="header-actions">
       <div id="save-status" class="save-status" role="status"><span data-icon="check"></span><span id="save-label">Saved locally</span></div>
@@ -259,6 +332,49 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
     <button class="primary" id="add-workspace"><span data-icon="plus"></span>New workspace</button>
     <ul id="workspace-list"></ul>
   </aside>
+  <aside class="side" id="contexts" hidden aria-labelledby="context-heading">
+    <div class="side-head"><h2 id="context-heading">Context layers</h2><button class="icon-button" id="close-contexts" aria-label="Close layers" data-icon="close"></button></div>
+    <div class="context-scroll">
+      <section>
+        <div class="ctx-line"><strong id="lens-title"></strong><button class="quiet" id="edit-lens" title="Rename or delete lens">Edit</button></div>
+        <div class="ctx-line" id="lens-actions">
+          <button id="save-lens" class="ctx-button">Save as</button>
+          <button id="update-lens" class="ctx-button">Update</button>
+          <button id="discard-lens" class="quiet">Discard</button>
+        </div>
+        <p id="context-count"></p>
+        <p>Click a layer name to preview it. Combine layers with the menus. Exclude always wins.</p>
+        <div class="ctx-line"><button id="reset-filter" class="quiet">Clear filters</button><button id="collapse-details" class="quiet">Collapse all</button></div>
+      </section>
+      <section id="assign-section">
+        <strong id="assign-title"></strong>
+        <p>Check a layer to assign the selection.</p>
+        <div class="ctx-line"><select id="detail-owner" aria-label="Detail owner"></select><button class="ctx-button" id="assign-detail">Assign</button></div>
+      </section>
+      <section>
+        <div class="ctx-line"><strong>Layers</strong><button id="new-layer" class="ctx-button">+ New layer</button></div>
+        <input id="layer-search" type="search" aria-label="Search layers" placeholder="Search layers">
+        <div id="layer-list"></div>
+      </section>
+      <section>
+        <strong>Detail groups</strong>
+        <input id="detail-search" type="search" aria-label="Search detail groups" placeholder="Search detail groups">
+        <div id="detail-list"></div>
+      </section>
+    </div>
+  </aside>
+  <dialog id="context-dialog" aria-labelledby="context-title">
+    <form id="context-form">
+      <h2 id="context-title"></h2>
+      <div class="field"><label for="context-name">Name</label><input id="context-name" maxlength="120" required autofocus></div>
+      <label id="color-field">Color <input type="color" id="context-color"></label>
+      <p id="context-help"></p>
+      <div class="ctx-line"><button id="context-delete" class="quiet" type="button">Delete</button><button class="quiet" type="button" id="context-cancel">Cancel</button><button class="primary" type="submit">Save</button></div>
+    </form>
+  </dialog>
+  <div id="context-message" role="status" hidden></div>
+
+
   <main id="canvas" aria-label="Mind map canvas" tabindex="0">
     <div id="world">
       <svg id="edges" aria-label="Connections" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -278,6 +394,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
       <button id="redo" class="icon-button" aria-label="Redo" title="Redo"><span data-icon="redo"></span></button>
     </div>
 
+    <div id="no-matches" class="empty" hidden><p>No notes match this lens.</p><button class="ctx-button" id="show-everything">Show all</button></div>
     <div id="empty" class="empty" hidden>
       <span class="empty-icon" data-icon="note"></span>
       <h2>Start with a note</h2>
@@ -320,6 +437,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
     <div class="property-content">
       <div class="field"><label for="note-title">Title</label><input id="note-title" placeholder="Untitled note"></div>
       <div class="field"><label for="note-description">Description</label><input id="note-description" placeholder="Optional one-line description"></div>
+      <div class="ctx-line"><button class="ctx-button" id="add-detail">+ Add detail</button><button class="quiet" id="manage-layers">Manage layers</button></div>
+      <details id="note-layers"><summary id="layer-summary">Layers</summary><div id="layer-links"></div></details>
       <div class="field body-field">
         <div class="field-head"><label for="note-body">Markdown</label><button class="quiet" id="toggle-preview" aria-pressed="false">Preview</button></div>
         <textarea id="note-body" placeholder="Write in Markdown…" spellcheck="true"></textarea>
@@ -586,12 +705,193 @@ function chooseEdgeColor(edge, colored) {
   return best
 }
 
+// The board is authoritative. A projection only contains references to its records.
+const filterKeys = ['anyOf', 'allOf', 'exclude']
+const noFilters = () => ({ anyOf: [], allOf: [], exclude: [] })
+const panel = $('contexts')
+let context, projection
+let viewRevision = newBoardId()
+const contextStorageKey = () => 'threadline.context.v1.' + activeWorkspaceId
+function loadContext() {
+  let saved
+  try { saved = JSON.parse(localStorage.getItem(contextStorageKey())) } catch {}
+  context = { lens: saved?.lens ?? 'default', expanded: new Set(Array.isArray(saved?.expanded) ? saved.expanded : []), preview: null }
+  viewRevision = newBoardId()
+  $('layer-search').value = $('detail-search').value = ''
+}
+
+function rememberContext() {
+  try {
+    localStorage.setItem(contextStorageKey(), JSON.stringify({ lens: context.lens, expanded: [...context.expanded] }))
+  } catch { saveStatus(false) }
+}
+
+function contextError(message) { throw agentIssue('invalid_context', message) }
+function validName(name) {
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 120) contextError('Enter a name of 1–120 characters.')
+  return name.trim()
+}
+
+function checkedIds(values, known) {
+  if (!Array.isArray(values) || values.some(id => !known.has(id)) || new Set(values).size !== values.length)
+    contextError('Invalid or repeated layer reference.')
+  return [...values]
+}
+
+function parseContexts(data, notes) {
+  if (!Array.isArray(data.layers) || !Array.isArray(data.lenses)) contextError('Expected layers and lenses.')
+  const ids = new Set(notes.map(note => note.id))
+  const owners = new Set(), layerIds = new Set(), lensIds = new Set(['default', 'all'])
+  function key(item, keys) {
+    if (typeof item?.id !== 'string' || !item.id.trim() || keys.has(item.id)) contextError('Invalid or duplicate context ID.')
+    keys.add(item.id)
+    return item.id
+  }
+  const layers = data.layers.map(item => {
+    const id = key(item, layerIds)
+    if (item.type === 'detail') {
+      if (!ids.has(item.ownerId) || owners.has(item.ownerId)) contextError('Invalid detail owner.')
+      owners.add(item.ownerId)
+      return { id, type: 'detail', ownerId: item.ownerId }
+    }
+    if (item.type !== 'free' || typeof item.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(item.color))
+      contextError('Invalid layer or color.')
+    return { id, type: 'free', name: validName(item.name), color: item.color }
+  })
+  notes.forEach((note, i) => { note.layerIds = checkedIds(data.notes[i].layerIds, layerIds) })
+  const lenses = data.lenses.map(item => {
+    const lens = { id: key(item, lensIds), name: validName(item.name) }
+    for (const k of filterKeys) lens[k] = checkedIds(item[k], layerIds)
+    return lens
+  })
+  indexLayers({ notes, layers }, true)
+  return { layers, lenses }
+}
+
+// Only detail memberships form a DAG. Connections may point in any direction.
+function indexLayers(data, validate = false) {
+  const members = new Map(data.layers.map(layer => [layer.id, []]))
+  const owned = new Map(), owners = new Map(), roots = [], incoming = new Map()
+  for (const layer of data.layers) if (layer.type === 'detail') {
+    owned.set(layer.ownerId, layer)
+    owners.set(layer.id, layer.ownerId)
+  }
+  for (const note of data.notes) {
+    let count = 0
+    for (const id of note.layerIds) {
+      members.get(id).push(note)
+      if (owners.has(id)) count++
+    }
+    if (!count) roots.push(note)
+    else incoming.set(note.id, count)
+  }
+  if (validate) {
+    const queue = [...roots]
+    for (const note of queue) {
+      for (const member of members.get(owned.get(note.id)?.id) ?? []) {
+        const count = incoming.get(member.id) - 1
+        incoming.set(member.id, count)
+        if (!count) queue.push(member)
+      }
+    }
+    if (queue.length !== data.notes.length) contextError('A note cannot be its own detail, even indirectly.')
+  }
+  return { members, owners, owned, roots }
+}
+
+function dropLayer(data, id) {
+  data.layers = data.layers.filter(layer => layer.id !== id)
+  for (const note of data.notes) note.layerIds = note.layerIds.filter(key => key !== id)
+  for (const lens of data.lenses) for (const k of filterKeys) lens[k] = lens[k].filter(key => key !== id)
+}
+
+function cleanDetails(data) {
+  const existing = new Set(data.notes.map(note => note.id))
+  const used = new Set(data.notes.flatMap(note => note.layerIds))
+  for (const layer of data.layers) if (layer.type === 'detail' && (!existing.has(layer.ownerId) || !used.has(layer.id)))
+    dropLayer(data, layer.id)
+}
+
+function detailLayer(data, ownerId) {
+  let layer = data.layers.find(item => item.type === 'detail' && item.ownerId === ownerId)
+  if (!layer) {
+    layer = { id: newBoardId(), type: 'detail', ownerId }
+    data.layers.push(layer)
+  }
+  return layer
+}
+
+function layerName(layer) {
+  return layer.type === 'detail' ? noteLabel(board.notes.find(note => note.id === layer.ownerId)) : layer.name
+}
+
+function activeLens() { return board.lenses.find(lens => lens.id === context.lens) }
+function currentFilters() { return context.preview ?? activeLens() ?? noFilters() }
+function isFullView() { return context.lens === 'all' && !context.preview }
+function project() {
+  const index = indexLayers(board)
+  const { anyOf, allOf, exclude } = currentFilters()
+  const full = isFullView()
+  const visible = new Set()
+  function include(note) {
+    if (full || !note.layerIds.some(id => exclude.includes(id))) visible.add(note.id)
+  }
+  if (full) board.notes.forEach(include)
+  else if (!anyOf.length && !allOf.length) index.roots.forEach(include)
+  else for (const note of board.notes) {
+    if ((!anyOf.length || anyOf.some(id => note.layerIds.includes(id))) &&
+        allOf.every(id => note.layerIds.includes(id))) include(note)
+  }
+  // Iterating the growing set also visits newly visible descendants once.
+  if (!full) for (const id of visible) if (context.expanded.has(id)) {
+    for (const note of index.members.get(index.owned.get(id)?.id) ?? []) include(note)
+  }
+  return { ...index, visible, notes: board.notes.filter(note => visible.has(note.id)) }
+}
+function visibleEdge(edge) {
+  return projection.visible.has(edge.source) && projection.visible.has(edge.destination)
+}
+function reconcileView() {
+  if (!['default', 'all'].includes(context.lens) && !activeLens()) context.lens = 'default'
+  if (context.preview) {
+    const ids = new Set(board.layers.map(layer => layer.id))
+    for (const k of filterKeys) context.preview[k] = context.preview[k].filter(id => ids.has(id))
+  }
+  projection = project()
+  for (const id of context.expanded) if (!projection.owned.has(id)) context.expanded.delete(id)
+  for (const id of selectedNotes) if (!projection.visible.has(id)) selectedNotes.delete(id)
+  for (const edge of selectedEdges) if (!visibleEdge(edge)) selectedEdges.delete(edge)
+  if (!singleEdge()) activeBend = insertion = null
+  if (!singleNote()) setFloating(false)
+}
+
+function changeView(action) {
+  cancelDrag()
+  finishEdit()
+  cancelConnection()
+  action()
+  viewRevision = newBoardId()
+  renderNotes()
+  refreshControls()
+  rememberContext()
+}
+
+function selectLens(id) {
+  changeView(() => {
+    context.lens = id
+    context.preview = null
+    context.expanded.clear()
+  })
+  if (projection.notes.length) fitView()
+}
+
+
 function emptyBoard() {
   const names = new Set(Array.from(workspaces.values(), entry => entry.board.title))
   const base = 'Untitled workspace'
   let name = base
   for (let i = 2; names.has(name); i++) name = base + ' ' + i
-  return { schemaVersion: 2, boardId: newBoardId(), title: name, example: false, notes: [], edges: [] }
+  return { schemaVersion: 3, layers: [], lenses: [], boardId: newBoardId(), title: name, example: false, notes: [], edges: [] }
 }
 
 function legacyTitle(text) {
@@ -606,7 +906,7 @@ function parseBoard(fileText) {
 function parseBoardData(data) {
   if (!data || typeof data !== 'object') throw Error('Expected a board object.')
   const version = data.schemaVersion
-  if (version !== undefined && version !== 1 && version !== 2) throw Error('Unsupported board format version.')
+  if (version !== undefined && version !== 1 && version !== 2 && version !== 3) throw Error('Unsupported board format version.')
   if (typeof data.title !== 'string' || typeof data.example !== 'boolean' ||
       !Array.isArray(data.notes) || !Array.isArray(data.edges)) throw Error('Missing board fields.')
   const boardId = version === undefined && data.boardId === undefined ? newBoardId() : data.boardId
@@ -625,7 +925,7 @@ function parseBoardData(data) {
   const notes = data.notes.map(note => {
     if (typeof note?.id !== 'string' || !note.id.trim() || ids.has(note.id) ||
         typeof note.text !== 'string' || typeof note.tone !== 'string') throw Error('Invalid or duplicate note.')
-    if (version === 2 && (typeof note.title !== 'string' || (note.description !== undefined && typeof note.description !== 'string')))
+    if (version >= 2 && (typeof note.title !== 'string' || (note.description !== undefined && typeof note.description !== 'string')))
       throw Error('Invalid note title or description.')
     ids.add(note.id)
     const size = {}
@@ -634,9 +934,9 @@ function parseBoardData(data) {
       if (!Number.isFinite(note[axis]) || note[axis] <= 0) throw Error('Invalid note size.')
       size[axis] = note[axis]
     }
-    return { id: note.id, ...point(note), ...size, tone: note.tone, text: note.text,
-      title: version === 2 ? note.title : legacyTitle(note.text),
-      description: version === 2 ? note.description ?? '' : '' }
+    return { id: note.id, layerIds: [], ...point(note), ...size, tone: note.tone, text: note.text,
+      title: version >= 2 ? note.title : legacyTitle(note.text),
+      description: version >= 2 ? note.description ?? '' : '' }
   })
   const edgeIds = new Set()
   const edges = data.edges.map(item => {
@@ -656,7 +956,8 @@ function parseBoardData(data) {
     edge.color = chooseEdgeColor(edge, colored)
     colored.push(edge)
   }
-  return { schemaVersion: 2, boardId, title: data.title, example: data.example, notes, edges }
+  const groups = version === 3 ? parseContexts(data, notes) : { layers: [], lenses: [] }
+  return { schemaVersion: 3, boardId, title: data.title, example: data.example, notes, edges, ...groups }
 }
 
 function exportBoard() {
@@ -722,7 +1023,7 @@ function initializeWorkspaces() {
         const raw = localStorage.getItem(key)
         const parsed = JSON.parse(raw)
         const snapshot = parseBoardData(parsed)
-        const migrated = parsed.schemaVersion === 2 && parsed.edges.every(edge => edge.color && edge.id)
+        const migrated = parsed.schemaVersion === 3 && parsed.edges.every(edge => edge.color && edge.id)
         workspaces.set(id, newEntry(snapshot, migrated, raw, parsed._agentReceipts))
       } catch { /* Leave an unreadable entry intact and continue loading the other maps. */ }
     }
@@ -752,6 +1053,7 @@ function renderWorkspaceList() {
 }
 
 function showWorkspaces(open) {
+  if (open) showContexts(false)
   sidebar.hidden = !open
   $('workspace-toggle').setAttribute('aria-expanded', String(open))
   if (open) {
@@ -782,6 +1084,7 @@ function openWorkspace(id) {
   activeWorkspaceId = id
   currentEntry().revision = newBoardId()
   board = currentEntry().board
+  loadContext()
   title.value = board.title
   renderNotes()
   refreshControls()
@@ -858,10 +1161,13 @@ function setSelection(noteIds = [], edges = []) {
 }
 
 function refreshControls() {
-  const notes = board.notes.length
-  const edges = board.edges.length
-  $('counts').textContent = notes + (notes === 1 ? ' note' : ' notes') + ' · ' + edges + (edges === 1 ? ' connection' : ' connections')
-  $('empty').hidden = notes > 0
+  const notes = projection.visible.size
+  const edges = board.edges.filter(visibleEdge).length
+  const fraction = notes === board.notes.length ? notes : notes + ' / ' + board.notes.length
+  if (drag?.mode !== 'marquee') refreshContexts()
+  $('counts').textContent = fraction + (board.notes.length === 1 ? ' note' : ' notes') + ' · ' + edges + (edges === 1 ? ' connection' : ' connections')
+  $('empty').hidden = board.notes.length > 0
+  $('no-matches').hidden = notes > 0 || !board.notes.length
   $('clear-example').hidden = !board.example
   $('undo').disabled = !currentEntry().undo.length && !editBefore
   $('redo').disabled = !currentEntry().redo.length || Boolean(editBefore)
@@ -889,6 +1195,7 @@ function deleteSelection() {
   commit(() => {
     board.edges = board.edges.filter(edge => !selectedEdges.has(edge) && !selectedNotes.has(edge.source) && !selectedNotes.has(edge.destination))
     board.notes = board.notes.filter(note => !selectedNotes.has(note.id))
+    cleanDetails(board)
     board.example = false
     clearInteraction()
     renderNotes()
@@ -907,10 +1214,11 @@ function updateCard(note) {
 
 const resizeNotes = new ResizeObserver(() => renderEdges())
 function renderNotes() {
+  reconcileView()
   resizeNotes.disconnect()
   noteLayer.replaceChildren()
   noteElements.clear()
-  for (const note of board.notes) renderNote(note)
+  for (const note of projection.notes) renderNote(note)
   renderEdges()
 }
 
@@ -926,6 +1234,7 @@ function renderNote(note) {
     if (draft) connectTo(note.id)
     else startConnection(note.id)
   })
+  mountDisclosure(card, note)
   noteElements.set(note.id, card)
   addSizeGrips(card)
   moveCard(card, note)
@@ -1167,14 +1476,20 @@ new ResizeObserver(() => {
 }).observe(canvas)
 
 function blankNote(point) {
-  return { id: newBoardId(), x: point.x, y: point.y, text: '', title: '', description: '', tone: 'default' }
+  return { id: newBoardId(), layerIds: [], x: point.x, y: point.y, text: '', title: '', description: '', tone: 'default' }
 }
 
 function createNote(point) {
   cancelConnection()
   const note = blankNote(point)
-  commit(() => { board.notes.push(note); board.example = false })
-  renderNote(note)
+  const rules = currentFilters()
+  const available = rules.anyOf.find(id => !rules.exclude.includes(id))
+  if (rules.allOf.some(id => rules.exclude.includes(id)) || (rules.anyOf.length && !available)) {
+    notifyContext('Clear conflicting filters before adding a note.')
+    return
+  }
+  note.layerIds = [...new Set([...rules.allOf, ...(available ? [available] : [])])]
+  commit(() => { board.notes.push(note); board.example = false; renderNotes() })
   setSelection([note.id])
   $('note-title').focus({ preventScroll: true })
 }
@@ -1443,14 +1758,15 @@ function updateEdgeLabels() {
 function renderEdges() {
   if (!board) return
   const svgNS = edgeLayer.namespaceURI
-  const boxes = new Map(board.notes.map(note => [note.id, noteBox(note)]))
-  const present = new Set(board.edges)
+  const boxes = new Map(projection.notes.map(note => [note.id, noteBox(note)]))
+  const present = new Set(board.edges.filter(visibleEdge))
   for (const [edge, element] of edgeElements) {
     if (present.has(edge)) continue
     element.remove()
     edgeElements.delete(edge)
   }
   for (const [index, edge] of board.edges.entries()) {
+    if (!present.has(edge)) continue
     let element = edgeElements.get(edge)
     if (!element) {
       element = document.createElementNS(svgNS, 'g')
@@ -1501,11 +1817,11 @@ function zoomAt(scale, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) 
 }
 
 function fitView() {
-  if (!board.notes.length) {
+  if (!projection.notes.length) {
     view = { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2, scale: 1 }
   } else {
-    const boxes = board.notes.map(noteBox)
-    for (const edge of board.edges) {
+    const boxes = projection.notes.map(noteBox)
+    for (const edge of board.edges.filter(visibleEdge)) {
       boxes.push(...edge.bends.map(point => ({ ...point, width: 0, height: 0 })))
     }
     const left = Math.min(...boxes.map(box => box.x))
@@ -1589,11 +1905,11 @@ function startMovement() {
   if (['group', 'handle', 'resize'].includes(drag.mode)) drag.before = structuredClone(board)
   if (drag.mode === 'group') drag.origins = groupOrigins()
   if (drag.mode === 'marquee') {
-    drag.boxes = board.notes.map(note => {
+    drag.boxes = projection.notes.map(note => {
       const { x, y, width, height } = noteBox(note)
       return { id: note.id, left: x, right: x + width, top: y, bottom: y + height }
     })
-    drag.routes = board.edges.map(edge => ({ edge, segments: routeFor(edge).segments }))
+    drag.routes = board.edges.filter(visibleEdge).map(edge => ({ edge, segments: routeFor(edge).segments }))
     refreshControls()
   }
 }
@@ -1815,6 +2131,283 @@ $('export-board').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 })
 
+let messageTimer
+function notifyContext(text) {
+  const box = $('context-message')
+  box.textContent = text
+  box.hidden = false
+  clearTimeout(messageTimer)
+  messageTimer = setTimeout(() => { box.hidden = true }, 4000)
+}
+
+function showContexts(open) {
+  const oldWidth = canvas.clientWidth
+  panel.hidden = !open
+  $('contexts-toggle').setAttribute('aria-expanded', String(open))
+  if (open) {
+    showWorkspaces(false)
+    refreshContexts()
+  }
+  // Keep the viewport centred while making room for the side panel.
+  if (oldWidth !== canvas.clientWidth) {
+    view.x += (canvas.clientWidth - oldWidth) / 2
+    applyView()
+  }
+}
+
+function editContext(changes, after) {
+  if (drag || pinch || draft || windowDrag || composing) {
+    notifyContext('Finish the current action first.')
+    return false
+  }
+  finishEdit()
+  try {
+    const { next, changed, created } = stageChanges(changes)
+    if (!changed) return true
+    next.example = false
+    checkpoint(board)
+    const selection = new Set([...selectedEdges].map(edge => edge.id))
+    selectedEdges.clear()
+    board = next
+    for (const edge of board.edges) if (selection.has(edge.id)) selectedEdges.add(edge)
+    if (after) after(created)
+    renderNotes()
+    saveBoard()
+    refreshControls()
+    rememberContext()
+    return true
+  } catch (error) {
+    if (!error.code) throw error
+    notifyContext(error.message)
+    return false
+  }
+}
+
+function addDetail() {
+  const ownerId = singleNote()?.id
+  if (!ownerId) return
+  let id
+  if (!editContext([{ op: 'create_detail', ownerId, title: '' }], created => {
+    id = created.find(row => row.type === 'note').id
+    context.expanded.add(ownerId)
+    viewRevision = newBoardId()
+  })) return
+  if (!projection.visible.has(id)) {
+    notifyContext('Detail added. This lens excludes it.')
+    return
+  }
+  setSelection([id])
+  const note = singleNote()
+  const box = noteBox(note)
+  const margin = 30
+  const right = (box.x + box.width) * view.scale + view.x
+  const bottom = (box.y + box.height) * view.scale + view.y
+  view.x -= Math.max(0, right - canvas.clientWidth + margin)
+  view.y -= Math.max(0, bottom - canvas.clientHeight + margin)
+  applyView()
+  $('note-title').focus({ preventScroll: true })
+}
+
+function toggleDetail(note) {
+  if (draft || drag || pinch) return
+  changeView(() => {
+    if (!context.expanded.delete(note.id)) context.expanded.add(note.id)
+  })
+  noteElements.get(note.id)?.querySelector('.detail-toggle')?.focus({ preventScroll: true })
+}
+
+function mountDisclosure(card, note) {
+  const layer = projection.owned.get(note.id)
+  if (!layer) return
+  const count = projection.members.get(layer.id).length
+  if (!count) return
+  const btn = document.createElement('button')
+  btn.className = 'detail-toggle'
+  btn.textContent = count
+  btn.disabled = isFullView()
+  btn.setAttribute('aria-expanded', String(isFullView() || context.expanded.has(note.id)))
+  btn.title = isFullView() ? 'All notes are visible' : 'Toggle details'
+  btn.setAttribute('aria-label', 'Toggle ' + count + ' details')
+  btn.onclick = () => toggleDetail(note)
+  card.querySelector('.connect').before(btn)
+}
+
+function openContextDialog(kind, item = null) {
+  const isLayer = kind === 'layer'
+  const dialog = $('context-dialog')
+  $('context-title').textContent = (item ? 'Edit ' : 'New ') + kind
+  $('context-name').value = item?.name ?? ''
+  $('color-field').hidden = !isLayer
+  $('context-color').value = item?.color ?? '#f8ad95'
+  $('context-help').textContent = isLayer ? 'Layers group notes without changing their connections.' : 'Save these filters for this workspace.'
+  $('context-delete').hidden = !item
+  $('context-delete').onclick = () => {
+    if (editContext([{ op: 'delete_' + kind, id: item.id }])) dialog.close()
+  }
+  $('context-form').onsubmit = event => {
+    event.preventDefault()
+    const name = $('context-name').value.trim()
+    if (!name) { $('context-name').focus(); return }
+    const change = { op: (item ? 'update_' : 'create_') + kind, name }
+    if (item) change.id = item.id
+    if (isLayer) change.color = $('context-color').value
+    else if (!item) Object.assign(change, rulesOnly())
+    if (editContext([change], created => {
+      if (!item && !isLayer) {
+        context.lens = created.find(row => row.type === 'lens').id
+        context.preview = null
+        viewRevision = newBoardId()
+      }
+    })) dialog.close()
+  }
+  dialog.showModal()
+  $('context-name').select()
+}
+
+function rulesOnly() {
+  const filters = currentFilters()
+  return Object.fromEntries(filterKeys.map(k => [k, [...filters[k]]]))
+}
+
+function setFilter(id, key) {
+  changeView(() => {
+    const filters = rulesOnly()
+    for (const k of filterKeys) filters[k] = filters[k].filter(value => value !== id)
+    if (key) filters[key].push(id)
+    context.preview = filters
+  })
+  if (projection.notes.length) fitView()
+}
+
+function makeLayerRow(layer, inInspector = false) {
+  const name = layerName(layer)
+  const row = document.createElement(inInspector ? 'label' : 'div')
+  row.className = 'layer-row'
+  const members = projection.members.get(layer.id)
+  if (selectedNotes.size && !selectedNotes.has(layer.ownerId)) {
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.setAttribute('aria-label', 'Assign to ' + name)
+    const count = members.filter(note => selectedNotes.has(note.id)).length
+    input.checked = count === selectedNotes.size
+    input.indeterminate = count > 0 && !input.checked
+    input.onchange = () => {
+      if (!editContext([{ op: 'set_membership', layerId: layer.id, member: input.checked, noteIds: [...selectedNotes] }])) {
+        input.checked = count === selectedNotes.size
+        input.indeterminate = count > 0 && !input.checked
+      }
+    }
+    row.append(input)
+  }
+  const dot = document.createElement('span')
+  dot.className = 'layer-swatch'
+  dot.style.backgroundColor = layer.color ?? '#a99de0'
+  const label = document.createElement(inInspector ? 'span' : 'button')
+  label.className = 'layer-name'
+  label.textContent = name
+  row.append(dot, label)
+  if (inInspector) return row
+  label.title = 'Toggle Any of · ' + name
+  const total = document.createElement('small')
+  total.textContent = members.length
+  const rule = document.createElement('select')
+  rule.setAttribute('aria-label', 'Filter ' + name)
+  const filters = currentFilters()
+  const selected = filterKeys.find(k => filters[k].includes(layer.id)) ?? ''
+  for (const [value, text] of [['', 'Off'], ['anyOf', 'Any of'], ['allOf', 'All of'], ['exclude', 'Exclude']])
+    rule.add(new Option(text, value, false, value === selected))
+  rule.classList.toggle('active', !!selected)
+  rule.onchange = () => setFilter(layer.id, rule.value)
+  label.onclick = () => setFilter(layer.id, selected ? '' : 'anyOf')
+  const edit = document.createElement('button')
+  edit.className = 'icon-button'
+  edit.title = layer.type === 'free' ? 'Edit layer ' + name : 'Ungroup details of ' + name
+  edit.setAttribute('aria-label', edit.title)
+  edit.innerHTML = icon(layer.type === 'free' ? 'edit' : 'close')
+  edit.onclick = () => {
+    if (layer.type === 'free') openContextDialog('layer', layer)
+    else editContext([{ op: 'delete_layer', id: layer.id }])
+  }
+  row.append(total, rule, edit)
+  return row
+}
+
+function renderLayerLists() {
+  for (const [type, prefix] of [['free', 'layer'], ['detail', 'detail']]) {
+    const query = $(prefix + '-search').value.toLowerCase().trim()
+    const container = $(prefix + '-list')
+    const layers = board.layers.filter(item => item.type === type && layerName(item).toLowerCase().includes(query))
+    container.replaceChildren(...layers.map(layer => makeLayerRow(layer)))
+    if (!layers.length) {
+      const empty = document.createElement('p')
+      empty.textContent = query ? 'No matches' : type === 'free' ? 'Create a layer to group notes.' : 'Select a note and choose Add detail.'
+      container.append(empty)
+    }
+  }
+}
+
+function refreshContexts() {
+  const active = activeLens()
+  const picker = $('lens-picker')
+  const options = [new Option('Default', 'default'), new Option('Show all', 'all'),
+    ...board.lenses.map(lens => new Option(lens.name, lens.id))]
+  if (context.preview) options.push(new Option('Custom filters', ''))
+  picker.replaceChildren(...options)
+  picker.value = context.preview ? '' : context.lens
+  const note = singleNote()
+  if (note && $('note-layers').open) {
+    const layers = board.layers.filter(layer => layer.ownerId !== note.id)
+    $('layer-links').replaceChildren(...layers.map(layer => makeLayerRow(layer, true)))
+  }
+  $('layer-summary').textContent = 'Layers' + (note?.layerIds.length ? ' · ' + note.layerIds.length : '')
+  if (panel.hidden) return
+  $('lens-title').textContent = active?.name ?? (context.lens === 'all' ? 'Show all' : 'Default')
+  $('context-count').textContent = projection.visible.size + ' of ' + board.notes.length + ' notes visible'
+  $('lens-actions').hidden = !context.preview && !active
+  $('edit-lens').hidden = !active
+  $('discard-lens').hidden = !context.preview
+  $('update-lens').hidden = !active || !context.preview
+  $('assign-section').hidden = !selectedNotes.size
+  $('assign-title').textContent = selectedNotes.size + ' selected'
+  $('collapse-details').disabled = isFullView() || !context.expanded.size
+  const owners = selectedNotes.size ? board.notes.filter(item => !selectedNotes.has(item.id)) : []
+  const owner = $('detail-owner')
+  const previous = owner.value
+  owner.replaceChildren(new Option('As details of…', ''), ...owners.map(item => new Option(noteLabel(item), item.id)))
+  owner.value = owners.some(item => item.id === previous) ? previous : ''
+  $('assign-detail').disabled = !owner.value
+  renderLayerLists()
+}
+
+$('context-cancel').onclick = () => $('context-dialog').close()
+$('contexts-toggle').onclick = () => showContexts(panel.hidden)
+$('close-contexts').onclick = () => showContexts(false)
+$('manage-layers').onclick = () => showContexts(true)
+$('note-layers').ontoggle = () => { if (board) refreshContexts() }
+$('add-detail').onclick = addDetail
+$('lens-picker').onchange = event => { if (event.target.value) selectLens(event.target.value) }
+$('new-layer').onclick = () => openContextDialog('layer')
+$('layer-search').oninput = $('detail-search').oninput = renderLayerLists
+$('save-lens').onclick = () => openContextDialog('lens')
+$('edit-lens').onclick = () => openContextDialog('lens', activeLens())
+$('update-lens').onclick = () => {
+  if (editContext([{ op: 'update_lens', id: context.lens, ...rulesOnly() }]))
+    changeView(() => { context.preview = null })
+}
+$('discard-lens').onclick = () => {
+  changeView(() => { context.preview = null })
+  if (projection.notes.length) fitView()
+}
+$('reset-filter').onclick = () => selectLens('default')
+$('collapse-details').onclick = () => changeView(() => context.expanded.clear())
+$('detail-owner').onchange = () => { $('assign-detail').disabled = !$('detail-owner').value }
+$('assign-detail').onclick = () => {
+  const ownerId = $('detail-owner').value
+  if (ownerId) editContext([{ op: 'assign_details', ownerId, noteIds: [...selectedNotes] }])
+}
+$('show-everything').onclick = () => selectLens('all')
+
+
 // The registered schemas also validate calls from clients that skip schema validation.
 const objectShape = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false })
 const stringShape = (maxLength, minLength = 0) => ({ type: 'string', minLength, maxLength })
@@ -1824,19 +2417,87 @@ const choice = values => ({ type: 'string', enum: values })
 const offsetShape = integerShape(Number.MAX_SAFE_INTEGER)
 const identifier = { type: 'string', minLength: 1 }
 const flag = { type: 'boolean' }
-const pin = { workspaceId: identifier, revision: identifier }
+const pin = { workspaceId: identifier, revision: identifier, viewRevision: identifier }
 const contextShape = objectShape({ selectionOffset: offsetShape, limit: integerShape(50, 1) })
-const findShape = objectShape({ ...pin, query: stringShape(500), searchBody: flag, snippets: flag,
+const findShape = objectShape({ ...pin, scope: choice(['board', 'visible']), query: stringShape(500), searchBody: flag, snippets: flag,
   offset: offsetShape, limit: integerShape(40, 1) })
 const readShape = objectShape({ ...pin, ids: arrayShape(identifier, 10),
-  fields: arrayShape(choice(['title', 'description', 'markdown', 'relations']), 4),
+  fields: arrayShape(choice(['title', 'description', 'markdown', 'relations', 'layers', 'details']), 6),
   markdownOffset: offsetShape, markdownLength: integerShape(4096, 1),
   relationOffset: offsetShape, relationLimit: integerShape(40, 1) })
 const noteContents = { title: stringShape(2048), description: stringShape(8192), markdown: stringShape(131072) }
 const aliasShape = { ...stringShape(48, 2), pattern: '^\\$[a-zA-Z][a-zA-Z0-9_-]*$' }
 const operationShape = (op, properties, required = []) =>
   objectShape({ op: choice([op]), ...properties }, ['op', ...required])
+const colorShape = { ...stringShape(7, 7), pattern: '^#[a-fA-F0-9]{6}$' }
+const namedFields = { name: stringShape(120, 1) }
+const rulesShape = Object.fromEntries(filterKeys.map(key => [key, arrayShape(identifier, 1024, 0)]))
+const contextOperations = [
+  operationShape('create_layer', { ref: aliasShape, ...namedFields, color: colorShape }, ['name']),
+  operationShape('update_layer', { id: identifier, ...namedFields, color: colorShape }, ['id']),
+  operationShape('delete_layer', { id: identifier }, ['id']),
+  operationShape('create_lens', { ref: aliasShape, ...namedFields, ...rulesShape }, ['name']),
+  operationShape('update_lens', { id: identifier, ...namedFields, ...rulesShape }, ['id']),
+  operationShape('delete_lens', { id: identifier }, ['id']),
+  operationShape('set_membership', { layerId: identifier, noteIds: arrayShape(identifier, 1024), member: flag }, ['layerId', 'noteIds', 'member']),
+  operationShape('assign_details', { ownerId: identifier, noteIds: arrayShape(identifier, 1024) }, ['ownerId', 'noteIds']),
+  operationShape('create_detail', { ownerId: identifier, ref: aliasShape, ...noteContents }, ['ownerId', 'title']),
+]
+
+function applyContextOperation(next, change, aliases, noteId) {
+  const resolve = ref => aliases.get(ref) ?? ref
+  const { op } = change
+  if (op === 'set_membership' || op === 'assign_details') {
+    const layer = op === 'assign_details' ? detailLayer(next, noteId(change.ownerId)) :
+      next.layers.find(item => item.id === resolve(change.layerId))
+    if (!layer) throw agentIssue('not_found', 'Unknown layer.')
+    const selected = new Set(change.noteIds.map(noteId))
+    for (const note of next.notes) if (selected.has(note.id)) {
+      if (change.member === false) note.layerIds = note.layerIds.filter(id => id !== layer.id)
+      else if (!note.layerIds.includes(layer.id)) note.layerIds.push(layer.id)
+    }
+    if (layer.type === 'detail') indexLayers(next, true)
+    return
+  }
+  const lens = op.endsWith('_lens')
+  const items = lens ? next.lenses : next.layers
+  let item
+  if (op.startsWith('create_')) {
+    item = { id: newBoardId(), ...(lens ? noFilters() : { type: 'free', color: '#f8ad95' }) }
+    items.push(item)
+    if (change.ref) aliases.set(change.ref, item.id)
+  } else {
+    item = items.find(row => row.id === resolve(change.id))
+    if (!item) throw agentIssue('not_found', 'Unknown layer or lens.')
+    if (op.startsWith('delete_')) {
+      if (lens) next.lenses = items.filter(row => row !== item)
+      else dropLayer(next, item.id)
+      return
+    }
+    if (item.type === 'detail') contextError('Rename the owner note to rename its group.')
+    if (Object.keys(change).length === 2) contextError('Supply changes to apply.')
+  }
+  if ('name' in change) item.name = validName(change.name)
+  if ('color' in change) item.color = change.color
+  if (lens) {
+    const ids = new Set(next.layers.map(layer => layer.id))
+    for (const k of filterKeys) if (k in change) item[k] = checkedIds(change[k].map(resolve), ids)
+  }
+}
+
+function listContexts(input) {
+  checkPin(input)
+  const { offset = 0, limit = 30 } = input
+  const rows = [...board.layers, ...board.lenses]
+  const items = rows.slice(offset, offset + limit).map(item => item.type ?
+    { ...item, name: shortTitle(layerName(item)), count: projection.members.get(item.id).length } :
+    { type: 'lens', ...item })
+  return { ...activeVersion(), items, total: rows.length, nextOffset: nextOffset(offset, items.length, rows.length) }
+}
+
+
 const operations = [
+  ...contextOperations,
   operationShape('create_note', { ...noteContents, ref: aliasShape, near: identifier }, ['title']),
   operationShape('update_note', { id: identifier, ...noteContents, appendMarkdown: noteContents.markdown,
     replacePassage: objectShape({ from: stringShape(131072, 1), to: noteContents.markdown }, ['from', 'to']) }, ['id']),
@@ -1876,17 +2537,20 @@ function validateToolInput(shape, value, path = 'input') {
     if (typeof value !== shape.type) invalid('must be a ' + shape.type + '.')
     if (shape.enum && !shape.enum.includes(value)) invalid('contains an unsupported value.')
     if (value.length < shape.minLength || value.length > shape.maxLength) invalid('has an invalid length.')
-    if (shape.pattern && !new RegExp(shape.pattern).test(value)) invalid('must be a reference such as $child.')
+    if (shape.pattern && !new RegExp(shape.pattern).test(value))
+      invalid(shape === colorShape ? 'must be a hex color such as #f8ad95.' : 'must be a reference such as $child.')
   }
 }
 
 function activeVersion() {
-  return { workspaceId: activeWorkspaceId, revision: currentEntry().revision }
+  return { workspaceId: activeWorkspaceId, revision: currentEntry().revision, viewRevision }
 }
 
 function checkPin(input) {
   if (input.workspaceId !== undefined && input.workspaceId !== activeWorkspaceId)
     throw agentIssue('workspace_changed', 'The open workspace changed. Read the current context.')
+  if (input.viewRevision !== undefined && input.viewRevision !== viewRevision)
+    throw agentIssue('view_conflict', 'The visible context changed. Read the current view.')
   if (input.revision !== undefined && input.revision !== currentEntry().revision)
     throw agentIssue('revision_conflict', 'The workspace changed. Read the affected notes before retrying.')
 }
@@ -1908,6 +2572,9 @@ function getBoardContext({ selectionOffset = 0, limit = 20 }) {
   }
   return { ...activeVersion(), title: shortTitle(board.title), noteCount: board.notes.length,
     connectionCount: board.edges.length, selectionCount: total, selection,
+    visibleNoteCount: projection.visible.size, visibleConnectionCount: board.edges.filter(visibleEdge).length,
+    lensId: context.lens, lensName: activeLens()?.name ?? (context.lens === 'all' ? 'Show all' : 'Default'),
+    preview: !!context.preview, filters: rulesOnly(), expandedNoteIds: [...context.expanded],
     nextSelectionOffset: nextOffset(selectionOffset, selection.length, total) }
 }
 
@@ -1918,7 +2585,7 @@ function findNotes(input) {
   const fields = searchBody ? ['title', 'description', 'text'] : ['title', 'description']
   const notes = []
   let matches = 0
-  for (const note of board.notes) {
+  for (const note of input.scope === 'visible' ? projection.notes : board.notes) {
     const field = fields.find(key => note[key].toLowerCase().includes(needle))
     if (!field || matches++ < offset || notes.length === limit) continue
     const hit = { id: note.id, title: shortTitle(note.title) }
@@ -1945,6 +2612,16 @@ function readNotes(input) {
       if (field === 'markdown') {
         const text = note.text.slice(markdownOffset, markdownOffset + markdownLength)
         result.markdown = { text, length: note.text.length, nextOffset: nextOffset(markdownOffset, text.length, note.text.length) }
+      } else if (field === 'layers') {
+        result.layers = note.layerIds.map(key => {
+          const layer = board.layers.find(row => row.id === key)
+          return { id: key, type: layer.type, name: shortTitle(layerName(layer)), ownerId: layer.ownerId }
+        })
+      } else if (field === 'details') {
+        const layerId = projection.owned.get(id)?.id ?? null
+        const members = projection.members.get(layerId) ?? []
+        const items = members.slice(relationOffset, relationOffset + relationLimit).map(child => ({ id: child.id, title: shortTitle(child.title) }))
+        result.details = { layerId, items, total: members.length, nextOffset: nextOffset(relationOffset, items.length, members.length) }
       } else if (field === 'relations') {
         const related = board.edges.filter(edge => edge.source === id || edge.destination === id)
         const items = related.slice(relationOffset, relationOffset + relationLimit).map(edge => {
@@ -2012,12 +2689,19 @@ function stageChanges(changes) {
   }
   for (const [index, change] of changes.entries()) {
     try {
-      if (change.op === 'create_note') {
-        if (change.ref && (aliases.has(change.ref) || next.notes.some(note => note.id === change.ref)))
-          throw agentIssue('duplicate_ref', 'Use a distinct reference for each new note.')
-        const near = change.near === undefined ? null : noteId(change.near)
+      if (change.ref && (aliases.has(change.ref) || [next.notes, next.layers, next.lenses].some(rows => rows.some(row => row.id === change.ref))))
+        throw agentIssue('duplicate_ref', 'Use a distinct reference for each new object.')
+      if (change.op === 'create_note' || change.op === 'create_detail') {
+        const detail = change.op === 'create_detail'
+        const near = detail ? noteId(change.ownerId) : change.near === undefined ? null : noteId(change.near)
         const note = blankNote(freeNotePosition(next.notes, near))
         updateNoteContents(note, change)
+        if (detail) {
+          note.layerIds.push(detailLayer(next, near).id)
+          const edge = newEdge(near, note.id)
+          edge.color = chooseEdgeColor(edge, next.edges)
+          next.edges.push(edge)
+        }
         next.notes.push(note)
         if (change.ref) aliases.set(change.ref, note.id)
       } else if (change.op === 'update_note' || change.op === 'delete_note') {
@@ -2025,6 +2709,7 @@ function stageChanges(changes) {
         if (change.op === 'update_note') updateNoteContents(next.notes.find(note => note.id === id), change)
         else {
           next.notes = next.notes.filter(note => note.id !== id)
+          cleanDetails(next)
           next.edges = next.edges.filter(edge => {
             if (edge.source !== id && edge.destination !== id) return true
             cascade.add(edge.id)
@@ -2037,7 +2722,7 @@ function stageChanges(changes) {
         const edge = newEdge(source, destination)
         edge.color = chooseEdgeColor(edge, next.edges)
         next.edges.push(edge)
-      } else {
+      } else if (change.op === 'update_connection' || change.op === 'delete_connection') {
         const edge = next.edges.find(item => item.id === change.id)
         if (!edge) throw agentIssue('not_found', 'The referenced connection does not exist.')
         if (change.op === 'delete_connection') next.edges = next.edges.filter(item => item !== edge)
@@ -2050,13 +2735,14 @@ function stageChanges(changes) {
             Object.assign(edge, { source, destination })
           }
         }
-      }
+      } else applyContextOperation(next, change, aliases, noteId)
     } catch (error) { error.operationIndex = index; throw error }
   }
+  cleanDetails(next)
   const created = [], counts = {}
   const refs = new Map([...aliases].map(([ref, id]) => [id, ref]))
   function summarize(before, after, kind, fields) {
-    const noun = kind === 'note' ? 'Notes' : 'Connections'
+    const noun = { note: 'Notes', connection: 'Connections', layer: 'Layers', lens: 'Lenses' }[kind]
     const remaining = new Map(before.map(item => [item.id, item]))
     let added = 0, updated = 0
     for (const item of after) {
@@ -2066,7 +2752,7 @@ function stageChanges(changes) {
         if (refs.has(item.id)) result.ref = refs.get(item.id)
         created.push(result)
         added++
-      } else if (fields.some(key => old[key] !== item[key])) updated++
+      } else if (fields.some(key => Array.isArray(item[key]) ? JSON.stringify(old[key]) !== JSON.stringify(item[key]) : old[key] !== item[key])) updated++
       remaining.delete(item.id)
     }
     if (added) counts['created' + noun] = added
@@ -2077,7 +2763,9 @@ function stageChanges(changes) {
       if (cascaded) counts.cascadeDeletedConnections = cascaded
     }
   }
-  summarize(board.notes, next.notes, 'note', ['title', 'description', 'text'])
+  summarize(board.notes, next.notes, 'note', ['title', 'description', 'text', 'layerIds'])
+  summarize(board.layers, next.layers, 'layer', ['name', 'color'])
+  summarize(board.lenses, next.lenses, 'lens', ['name', ...filterKeys])
   summarize(board.edges, next.edges, 'connection', ['source', 'destination'])
   return { next, changed: Object.keys(counts).length > 0, counts, created }
 }
@@ -2100,6 +2788,7 @@ function showAgentChanges(next) {
   for (const edge of next.edges) if (selectedEdgeIds.has(edge.id)) selectedEdges.add(edge)
   insertion = null
   if (!singleEdge()) activeBend = null
+  reconcileView()
   const selected = singleNote()
   if (boundNote && boundNote.id === selected?.id) {
     boundNote = selected
@@ -2153,7 +2842,7 @@ async function applyBoardChanges(input) {
       return { ...prior.result, ...activeVersion(), replayed: true }
     }
     checkPin(input)
-    if (drag || pinch || draft || windowDrag || composing || boardDialog.open)
+    if (drag || pinch || draft || windowDrag || composing || boardDialog.open || $('context-dialog').open)
       throw agentIssue('editor_busy', 'Finish the current editor gesture, connection, composition or dialog before retrying.')
     const { next, changed, created, counts } = stageChanges(input.changes)
     if (changed) next.example = false
@@ -2179,10 +2868,11 @@ function registerBoardTools() {
   const lifecycle = new AbortController()
   window.addEventListener('pagehide', event => { if (!event.persisted) lifecycle.abort() })
   const tools = [
+    ['list_contexts', 'List free layers, note-owned detail groups and saved lens rules. Page with offset.', objectShape({ ...pin, offset: offsetShape, limit: integerShape(50, 1) }), listContexts],
     ['get_board_context', 'Start here for the open workspace ID, revision, counts and current selection. Page selection with selectionOffset.', contextShape, getBoardContext],
-    ['find_notes', 'Search titles and descriptions across the open workspace. Omit query to list. Set searchBody or snippets only when needed. Page with offset.', findShape, findNotes],
-    ['read_notes', 'Read up to ten IDs or the selected notes. Default fields are title and description. Request markdown or directed relations explicitly. Offsets in Markdown use UTF-16 code units.', readShape, readNotes],
-    ['apply_board_changes', 'Edit the open board in one undoable batch. Pass workspaceId and revision from a read, plus a unique requestId. Retry identical changes with the same requestId. Reference earlier created notes by $ref in near, source, destination or id. A note deletion includes attached connections. For Markdown choose markdown, appendMarkdown or a unique replacePassage.', applyShape, applyBoardChanges],
+    ['find_notes', 'Search the whole workspace by default or use scope visible with viewRevision from get_board_context. Omit query to list. Set searchBody or snippets only when needed. Page with offset.', findShape, findNotes],
+    ['read_notes', 'Read up to ten IDs or the selected notes. Default fields are title and description. Request markdown, relations, layers or details explicitly. Offsets in Markdown use UTF-16 code units.', readShape, readNotes],
+    ['apply_board_changes', 'Edit the open board in one undoable batch. Pass workspaceId and revision from a read, plus a unique requestId. Retry identical changes with the same requestId. Use $ref for earlier creations. create_detail draws an edge, assign_details only groups existing notes. Pass viewRevision to pin a lens. Layer and lens changes do not switch views. A note deletion includes attached connections. For Markdown choose markdown, appendMarkdown or a unique replacePassage.', applyShape, applyBoardChanges],
     ['export_board', 'Read the full active workspace including Markdown and layout. Prefer focused reads for individual tasks.', objectShape({}), exportBoard],
   ]
   for (const [name, description, inputSchema, action] of tools) {
@@ -2232,6 +2922,9 @@ boardDialog.querySelector('form').addEventListener('submit', event => {
   commit(() => {
     clearInteraction()
     board = next
+    context = { lens: 'default', expanded: new Set(), preview: null }
+    viewRevision = newBoardId()
+    rememberContext()
     title.value = board.title
     renderNotes()
   })
@@ -2241,10 +2934,11 @@ boardDialog.querySelector('form').addEventListener('submit', event => {
 boardDialog.addEventListener('close', () => { pendingBoard = null })
 
 document.addEventListener('keydown', event => {
-  if (event.defaultPrevented || event.isComposing || boardDialog.open) return
+  if (event.defaultPrevented || event.isComposing || boardDialog.open || $('context-dialog').open) return
   const target = event.target
   if (event.key === 'Escape') {
     if (!sidebar.hidden) { showWorkspaces(false); $('workspace-toggle').focus() }
+    else if (!panel.hidden) { showContexts(false); $('contexts-toggle').focus() }
     else if (floating) { setFloating(false); $('toggle-dock').focus() }
     else if (drag) cancelDrag()
     else if (!target.closest('input, textarea, [contenteditable]')) {
@@ -2330,6 +3024,8 @@ $('clear-example').addEventListener('click', () => {
   commit(() => {
     board.notes = []
     board.edges = []
+    board.layers = []
+    board.lenses = []
     board.example = false
     clearInteraction()
     renderNotes()
@@ -2376,6 +3072,7 @@ window.addEventListener('storage', event => {
     }
     workspaces.set(id, incoming)
     if (id === activeWorkspaceId) {
+      $('context-dialog').close()
       editBefore = previousTitle = null
       clearInteraction()
       board = next
